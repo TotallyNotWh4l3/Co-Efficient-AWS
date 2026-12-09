@@ -12,7 +12,7 @@ import { useLanguage } from "../settings/useLanguage";
 import { useAuth } from "../auth/useAuth";
 import themeService from "./themeService";
 import { getSSEUrl } from "../../shared/sse/sseUrl";
-import { useRealtime } from "../../shared/sse/RealtimeContext";
+import { useRealtime, useResync } from "../../shared/sse/RealtimeContext";
 
 export function useThemes({ live = true } = {}) {
     const lang = useLanguage();
@@ -101,6 +101,9 @@ export function useThemes({ live = true } = {}) {
         await themeService.remove(id);
         setThemes((prev) => prev.filter((t) => t.id !== id));
     }, []);
+
+    // Away too long to replay missed events (e.g. laptop asleep): reload instead.
+    useResync(() => load({ silent: true }));
 
     return { themes, loading, error, reload: load, createTheme, updateTheme, deleteTheme };
 }

@@ -11,7 +11,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useLanguage } from "../settings/useLanguage";
 import announcementService from "./announcementService";
 import { getSSEUrl } from "../../shared/sse/sseUrl";
-import { useRealtime } from "../../shared/sse/RealtimeContext";
+import { useRealtime, useResync } from "../../shared/sse/RealtimeContext";
 
 // Mirrors the backend's ORDER BY is_pinned DESC, created_at DESC so the
 // list stays correctly ordered after in-place SSE/local updates too, not
@@ -154,6 +154,9 @@ export default function useAnnouncements({ recentOnly = true, live = true } = {}
     const unreadCount = (Array.isArray(announcements) ? announcements : []).filter(
         (a) => !a.isRead,
     ).length;
+
+    // Away too long to replay missed events (e.g. laptop asleep): reload instead.
+    useResync(() => load({ silent: true }));
 
     return {
         announcements,

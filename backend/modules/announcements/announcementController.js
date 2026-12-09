@@ -93,7 +93,8 @@ const announcementController = {
     // POST /api/announcements/:id/read -> mark one announcement as read by the current user
     async markRead(req, res) {
         try {
-            await AnnouncementRead.markRead(req.params.id, req.user.id);
+            const found = await AnnouncementRead.markRead(req.params.id, req.user.id);
+            if (!found) return res.status(404).json({ message: "Announcement not found." });
             res.json({ success: true });
         } catch (err) {
             res.status(500).json({

@@ -9,7 +9,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { getWeather } from "./weatherApi";
 import { getSSEUrl } from "../../shared/sse/sseUrl";
-import { useRealtime } from "../../shared/sse/RealtimeContext";
+import { useRealtime, useResync } from "../../shared/sse/RealtimeContext";
 
 /**
  * @param {string} [locationId] — when provided, fetches weather for that
@@ -65,6 +65,9 @@ export default function useWeather(locationId) {
 
         return unsubscribe;
     }, [locationId, subscribe]);
+
+    // Away too long to replay missed events (e.g. laptop asleep): reload instead.
+    useResync(() => loadWeather());
 
     return {
         weather,

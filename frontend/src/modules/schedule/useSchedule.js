@@ -10,7 +10,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useLanguage } from "../settings/useLanguage";
 import scheduleService from "./scheduleService";
 import { getSSEUrl } from "../../shared/sse/sseUrl";
-import { useRealtime } from "../../shared/sse/RealtimeContext";
+import { useRealtime, useResync } from "../../shared/sse/RealtimeContext";
 
 export default function useSchedule({
     scope = "all",
@@ -142,6 +142,9 @@ export default function useSchedule({
         await scheduleService.remove(id);
         setEvents((prev) => prev.filter((e) => e.id !== id));
     }, []);
+
+    // Away too long to replay missed events (e.g. laptop asleep): reload instead.
+    useResync(() => load({ silent: true }));
 
     return { events, isLoading, error, reload: load, createEvent, updateEvent, deleteEvent };
 }

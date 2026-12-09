@@ -13,6 +13,10 @@ import themeRoutes from "./modules/themes/themeRoutes.js";
 import locationRoutes from "./modules/locations/locationRoutes.js";
 import geocodingRoutes from "./modules/geocoding/geocodingRoutes.js";
 import scheduleRoutes from "./modules/schedule/scheduleRoutes.js";
+import announcementRoutes from "./modules/announcements/announcementRoutes.js";
+import eventsRoutes from "./sse/eventsRoutes.js";
+import { trackEvents } from "./sse/SSEController.js";
+import { runScheduledJobs } from "./jobs.js";
 
 if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
     throw new Error("JWT_SECRET must be set (32+ characters).");
@@ -25,8 +29,12 @@ const allowedOrigins = (process.env.ALLOWED_ORIGINS || "")
 
 const app = express();
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
-app.use(cors({ origin: allowedOrigins })); // leave Function URL CORS off
+// maxAge lets browsers reuse the CORS preflight (Chrome caps it at 2 hours); without it every
+// poll can cost a second Lambda invocation. Leave Function URL CORS off.
+app.use(cors({ origin: allowedOrigins, maxAge: 7200 }));
 app.use(express.json({ limit: "100kb" }));
+// Holds each response until the realtime events it published are stored (see sse/SSEController.js).
+app.use(trackEvents);
 
 app.get("/api/time", (req, res) => {
     res.set("Cache-Control", "no-store");
@@ -41,5 +49,11 @@ app.use("/api/themes", themeRoutes);
 app.use("/api/locations", locationRoutes);
 app.use("/api/geocoding", geocodingRoutes);
 app.use("/api/schedule", scheduleRoutes);
+app.use("/api/announcements", announcementRoutes);
+app.use("/api/events", eventsRoutes);
 
-export const handler = serverless(app);
+const api = serverless(app);
+
+// Two kinds of invocation: web requests (Function URL) and the hourly EventBridge schedule.
+export const handler = (event, context) =>
+    event?.source === "aws.events" ? runScheduledJobs() : api(event, context);

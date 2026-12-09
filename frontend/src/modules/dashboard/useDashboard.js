@@ -11,7 +11,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useDashboardContext } from "./DashboardContext";
 import dashboardService from "./dashboardService";
 import { getSSEUrl } from "../../shared/sse/sseUrl";
-import { useRealtime } from "../../shared/sse/RealtimeContext";
+import { useRealtime, useResync } from "../../shared/sse/RealtimeContext";
 import { getMinSize, growToMinSize } from "../../common/ModuleHost/moduleSizes";
 import { reflowModules } from "../../../../shared/utils/grid";
 
@@ -285,6 +285,9 @@ export function useDashboardState(user) {
         },
         [updateModuleLayout],
     );
+
+    // Away too long to replay missed events (e.g. laptop asleep): reload instead.
+    useResync(() => load({ silent: true }));
 
     return {
         dashboard,

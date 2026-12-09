@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState, useRef } from "react";
 import { useLanguage } from "../settings/useLanguage";
 import scheduleService from "./scheduleService";
 import { getSSEUrl } from "../../shared/sse/sseUrl";
-import { useRealtime } from "../../shared/sse/RealtimeContext";
+import { useRealtime, useResync } from "../../shared/sse/RealtimeContext";
 
 export default function useScheduleTags({ live = true } = {}) {
     const lang = useLanguage();
@@ -76,6 +76,9 @@ export default function useScheduleTags({ live = true } = {}) {
         await scheduleService.removeTag(id);
         setTags((prev) => prev.filter((t) => t.id !== id));
     }, []);
+
+    // Away too long to replay missed events (e.g. laptop asleep): reload instead.
+    useResync(() => load({ silent: true }));
 
     return { tags, isLoading, error, reload: load, upsertTag, removeTag };
 }

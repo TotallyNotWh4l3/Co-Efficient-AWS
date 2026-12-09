@@ -13,7 +13,7 @@ import { useSettings } from "../settings/useSettings";
 import { useAuth } from "../auth/useAuth";
 import locationService from "./locationService";
 import { getSSEUrl } from "../../shared/sse/sseUrl";
-import { useRealtime } from "../../shared/sse/RealtimeContext";
+import { useRealtime, useResync } from "../../shared/sse/RealtimeContext";
 
 export function useLocation({ live = true } = {}) {
     const lang = useLanguage();
@@ -127,6 +127,9 @@ export function useLocation({ live = true } = {}) {
         await locationService.remove(id);
         setLocations((prev) => prev.filter((l) => l.id !== id));
     }, []);
+
+    // Away too long to replay missed events (e.g. laptop asleep): reload instead.
+    useResync(() => load({ silent: true }));
 
     return {
         loading: loading || settingsLoading,

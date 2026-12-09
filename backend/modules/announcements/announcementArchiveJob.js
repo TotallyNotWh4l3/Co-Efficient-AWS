@@ -12,7 +12,8 @@ const CHECK_INTERVAL_MS = 60 * 60 * 1000; // hourly
 
 export async function runOnce() {
     const archived = await Announcement.autoArchiveStale();
-    archived.forEach((item) => broadcast("announcements:archived", item));
+    // Await the writes: on Lambda the scheduled run can freeze as soon as it returns.
+    await Promise.all(archived.map((item) => broadcast("announcements:archived", item)));
     if (archived.length) {
         console.log(`[announcement-archive-job] Auto-archived ${archived.length} announcement(s).`);
     }

@@ -29,7 +29,7 @@ import userRoutes from "./modules/users/userRoutes.js";
 import { isDevQuickLoginEnabled } from "./modules/auth/devAuthRoutes.js";
 import transitRoutes from "./modules/transit/transitRoutes.js";
 
-import sseRoutes from "./sse/sseRoutes.js";
+import eventsRoutes from "./sse/eventsRoutes.js";
 
 import path from "path";
 import { fileURLToPath } from "url";
@@ -84,8 +84,8 @@ app.get("/api/time", (req, res) => {
     res.json({ now: Date.now() });
 });
 
-// Single central SSE channel for every module's realtime push.
-app.use("/api/sse", sseRoutes);
+// Polling endpoint for every module's realtime events (replaces the old /api/sse stream).
+app.use("/api/events", eventsRoutes);
 
 app.use("/api/auth", authRoutes);
 app.use("/api/settings", settingsRoutes);

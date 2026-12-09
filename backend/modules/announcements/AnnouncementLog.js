@@ -1,47 +1,55 @@
-
-// ===================================================
-// ファイル名: AnnouncementLog.js
-// 作成日: 2026/08/27
-// 作成者: ゴンザガ　ウェイン
-// 概要: お知らせログモデル — CRUD、変更履歴管理
-// ===================================================
-
-import { run, all } from "../../shared/db/dbHelpers.js";
+// お知らせログモデル (DynamoDB)
+//   ANNLOG#<announcementId> / <createdAt ISO>#<uuid>   one row per change
+// Rows are written together with the announcement change (see Announcement.js), so a
+// change and its audit entry always succeed or fail as one.
+import crypto from "node:crypto";
+import { QueryCommand } from "@aws-sdk/lib-dynamodb";
+import { db, TABLE } from "../../shared/aws/dynamo.js";
 
 const AnnouncementLog = {
-    async record({ announcementId, action, actor, before, after }) {
-        await run(
-            `INSERT INTO announcement_logs
-         (announcement_id, action, actor_id, actor_name, actor_role, before_json, after_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-            [
-                announcementId,
-                action,
-                actor.id,
-                actor.name,
-                actor.role,
-                before ? JSON.stringify(before) : null,
-                after ? JSON.stringify(after) : null,
-            ],
-        );
+    /** A DynamoDB transaction item (Put) for one log row; Announcement.js adds it to its write. */
+    putItem({ announcementId, action, actor, before, after }) {
+        const createdAt = new Date().toISOString();
+        const sk = `${createdAt}#${crypto.randomUUID()}`;
+        return {
+            Put: {
+                TableName: TABLE,
+                Item: {
+                    pk: `ANNLOG#${Number(announcementId)}`,
+                    sk,
+                    id: sk,
+                    announcementId: Number(announcementId),
+                    action,
+                    actor: { id: actor.id, name: actor.name, role: actor.role },
+                    before: before ?? null,
+                    after: after ?? null,
+                    createdAt,
+                },
+            },
+        };
     },
 
     /** Full history for one announcement — admin-only view. */
     async listForAnnouncement(announcementId) {
-        const rows = await all(
-            `SELECT * FROM announcement_logs WHERE announcement_id = ? ORDER BY created_at ASC`,
-            [announcementId],
-        );
+        if (!Number.isInteger(Number(announcementId))) return [];
 
-        return rows.map((row) => ({
-            id: row.id,
-            announcementId: row.announcement_id,
-            action: row.action,
-            actor: { id: row.actor_id, name: row.actor_name, role: row.actor_role },
-            before: row.before_json ? JSON.parse(row.before_json) : null,
-            after: row.after_json ? JSON.parse(row.after_json) : null,
-            createdAt: row.created_at,
-        }));
+        const items = [];
+        let start;
+        do {
+            const page = await db.send(
+                new QueryCommand({
+                    TableName: TABLE,
+                    KeyConditionExpression: "pk = :pk",
+                    ExpressionAttributeValues: { ":pk": `ANNLOG#${Number(announcementId)}` },
+                    ExclusiveStartKey: start,
+                    ConsistentRead: true,
+                }),
+            );
+            items.push(...page.Items);
+            start = page.LastEvaluatedKey;
+        } while (start);
+
+        return items.map(({ pk, sk, ...log }) => log);
     },
 };
 

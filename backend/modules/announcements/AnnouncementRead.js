@@ -1,33 +1,65 @@
+// お知らせ既読モデル (DynamoDB)
+//   ANNREAD#<userId> / <12-digit announcementId>   { readAt }
+// One small partition per user, so "what has this user read" is a single query.
+import { PutCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
+import { db, TABLE } from "../../shared/aws/dynamo.js";
+import Announcement from "./Announcement.js";
 
-// ===================================================
-// ファイル名: AnnouncementRead.js
-// 作成日: 2026/08/27
-// 作成者: ゴンザガ　ウェイン
-// 概要: お知らせ既読モデル — CRUD、既読状態管理
-// ===================================================
+const partition = (userId) => `ANNREAD#${Number(userId)}`;
 
-import { run, all } from "../../shared/db/dbHelpers.js";
+async function readIdsFor(userId) {
+    const ids = new Set();
+    let start;
+    do {
+        const page = await db.send(
+            new QueryCommand({
+                TableName: TABLE,
+                KeyConditionExpression: "pk = :pk",
+                ExpressionAttributeValues: { ":pk": partition(userId) },
+                ProjectionExpression: "sk",
+                ExclusiveStartKey: start,
+                ConsistentRead: true,
+            }),
+        );
+        for (const item of page.Items) ids.add(Number(item.sk));
+        start = page.LastEvaluatedKey;
+    } while (start);
+    return ids;
+}
 
 const AnnouncementRead = {
-    /** Mark one announcement as read by one user. Idempotent (UNIQUE constraint). */
+    /**
+     * Mark one announcement as read by one user. Idempotent (the first read time is kept).
+     * Returns false if the announcement doesn't exist (the SQL version failed on its foreign key).
+     */
     async markRead(announcementId, userId) {
-        await run(
-            `INSERT OR IGNORE INTO announcement_reads (announcement_id, user_id) VALUES (?, ?)`,
-            [announcementId, userId],
-        );
+        const announcement = await Announcement.findById(announcementId);
+        if (!announcement) return false;
+
+        try {
+            await db.send(
+                new PutCommand({
+                    TableName: TABLE,
+                    Item: {
+                        pk: partition(userId),
+                        sk: String(announcement.id).padStart(12, "0"),
+                        readAt: new Date().toISOString(),
+                    },
+                    ConditionExpression: "attribute_not_exists(pk)",
+                }),
+            );
+        } catch (error) {
+            if (error.name !== "ConditionalCheckFailedException") throw error;
+        }
+        return true;
     },
 
     /** Set of announcement IDs this user has already read, scoped to a given ID list. */
     async getReadIds(userId, announcementIds) {
         if (!announcementIds || announcementIds.length === 0) return new Set();
-
-        const placeholders = announcementIds.map(() => "?").join(", ");
-        const rows = await all(
-            `SELECT announcement_id FROM announcement_reads
-       WHERE user_id = ? AND announcement_id IN (${placeholders})`,
-            [userId, ...announcementIds],
-        );
-        return new Set(rows.map((r) => r.announcement_id));
+        const wanted = new Set(announcementIds.map(Number));
+        const read = await readIdsFor(userId);
+        return new Set([...read].filter((id) => wanted.has(id)));
     },
 
     /** Convenience: stamp `isRead` onto a list of already-parsed announcement objects. */
@@ -42,16 +74,11 @@ const AnnouncementRead = {
     },
 
     async unreadCount(userId) {
-        const row = await all(
-            `SELECT COUNT(*) as count FROM announcements a
-       WHERE a.is_deleted = 0 AND a.is_archived = 0
-         AND NOT EXISTS (
-           SELECT 1 FROM announcement_reads r
-           WHERE r.announcement_id = a.id AND r.user_id = ?
-         )`,
-            [userId],
-        );
-        return row[0]?.count ?? 0;
+        const [active, read] = await Promise.all([
+            Announcement.listActive(),
+            readIdsFor(userId),
+        ]);
+        return active.filter((a) => !read.has(a.id)).length;
     },
 };
 

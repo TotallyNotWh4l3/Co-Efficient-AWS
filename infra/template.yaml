@@ -30,7 +30,11 @@ Resources:
       ProvisionedThroughput:
         ReadCapacityUnits: 5
         WriteCapacityUnits: 5
-      # Sparse index for date-ordered lists (schedule). Table 5/5 + index 5/5 = 10 of the free 25.
+      # Realtime events carry a "ttl" (epoch seconds); DynamoDB deletes them after an hour for free.
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+      # Sparse index for date-ordered lists (schedule, announcements). Table 5/5 + index 5/5 = 10 of the free 25.
       GlobalSecondaryIndexes:
         - IndexName: gsi1
           KeySchema:
@@ -108,6 +112,25 @@ Resources:
       Action: lambda:InvokeFunction
       Principal: "*"
       InvokedViaFunctionUrl: true
+
+  # Hourly housekeeping (auto-archive old announcements). Invokes the same function;
+  # lambda.js recognises the scheduled event and runs backend/jobs.js instead of the web app.
+  JobsSchedule:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: rate(1 hour)
+      State: ENABLED
+      Targets:
+        - Id: api
+          Arn: !GetAtt Api.Arn
+
+  JobsSchedulePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Api
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt JobsSchedule.Arn
 
 Outputs:
   ApiUrl:
