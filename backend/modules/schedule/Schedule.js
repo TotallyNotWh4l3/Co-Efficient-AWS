@@ -1,107 +1,138 @@
+// スケジュールモデル (DynamoDB)
+//   SCHEDULE / ID#<12-digit id>   event record
+//   COUNTER / SCHEDULE            last issued numeric id
+//
+// Active (not deleted) events also carry gsi1pk/gsi1sk so date queries are cheap:
+//   gsi1pk = "SCHEDULE", gsi1sk = "<eventDate>#<eventTime>#<12-digit id>"
+// Soft-deleting an event removes those two attributes, so it drops out of the index.
+import { GetCommand, PutCommand, QueryCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { db, TABLE } from "../../shared/aws/dynamo.js";
 
-// ===================================================
-// ファイル名: Schedule.js
-// 作成日: 2026/08/27
-// 作成者: ゴンザガ　ウェイン
-// 概要: スケジュールモデル — CRUD、ソフト削除、更新履歴
-// ===================================================
+const PK = "SCHEDULE";
+const pad = (id) => String(id).padStart(12, "0");
+const key = (id) => ({ pk: PK, sk: `ID#${pad(id)}` });
+const gsiKeys = (e) => ({ gsi1pk: PK, gsi1sk: `${e.eventDate}#${e.eventTime}#${pad(e.id)}` });
 
-import { run, get, all } from "../../shared/db/dbHelpers.js";
-
-function parseRow(row) {
-    if (!row) return null;
-    return {
-        id: row.id,
-        title: row.title,
-        subtitle: row.subtitle || null,
-        description: row.description,
-        eventDate: row.event_date,
-        eventTime: row.event_time,
-        tags: JSON.parse(row.tags || "[]"),
-        authorId: row.author_id,
-        author: row.author_name,
-        authorRole: row.author_role,
-        isEdited: !!row.is_edited,
-        isDeleted: !!row.is_deleted,
-        deletedAt: row.deleted_at,
-        createdAt: row.created_at,
-        updatedAt: row.updated_at,
-    };
+function toEvent(item) {
+    if (!item) return null;
+    const { pk, sk, gsi1pk, gsi1sk, ...event } = item;
+    return event;
 }
+
+const isValidId = (id) => Number.isInteger(Number(id)) && Number(id) > 0;
+
+// Reads every page of a query (DynamoDB returns at most 1 MB per call).
+async function queryAll(params, limit = null) {
+    const items = [];
+    let start;
+    do {
+        const page = await db.send(
+            new QueryCommand({
+                TableName: TABLE,
+                ExclusiveStartKey: start,
+                ...(limit ? { Limit: limit - items.length } : {}),
+                ...params,
+            }),
+        );
+        items.push(...page.Items);
+        start = page.LastEvaluatedKey;
+    } while (start && (!limit || items.length < limit));
+    return items.map(toEvent);
+}
+
+// condition is optional: with none, every active event comes back in date/time order.
+// (DynamoDB rejects empty strings in key conditions, so never pass "" as a bound.)
+const byDate = (condition, values, limit = null) =>
+    queryAll(
+        {
+            IndexName: "gsi1",
+            KeyConditionExpression: condition ? `gsi1pk = :pk AND ${condition}` : "gsi1pk = :pk",
+            ExpressionAttributeValues: { ":pk": PK, ...values },
+        },
+        limit,
+    );
 
 const Schedule = {
     async listActive() {
-        const rows = await all(
-            `SELECT * FROM schedule_items
-       WHERE is_deleted = 0
-       ORDER BY event_date ASC, event_time ASC`,
-        );
-        return rows.map(parseRow);
+        return byDate(null, {});
     },
 
     async listToday(todayIso) {
-        const rows = await all(
-            `SELECT * FROM schedule_items
-       WHERE is_deleted = 0 AND event_date = ?
-       ORDER BY event_time ASC`,
-            [todayIso],
-        );
-        return rows.map(parseRow);
+        return byDate("begins_with(gsi1sk, :day)", { ":day": `${todayIso}#` });
     },
 
     async listUpcoming(todayIso, limit = null) {
-        const sql = `SELECT * FROM schedule_items
-       WHERE is_deleted = 0 AND event_date >= ?
-       ORDER BY event_date ASC, event_time ASC
-       ${limit ? "LIMIT ?" : ""}`;
-        const params = limit ? [todayIso, limit] : [todayIso];
-        const rows = await all(sql, params);
-        return rows.map(parseRow);
+        const max = Number.isInteger(limit) && limit > 0 ? limit : null;
+        return byDate("gsi1sk >= :from", { ":from": todayIso }, max);
     },
 
-    /** Range query for Relative view's rolling window — avoids fetching the entire table client-side. */
+    /** Range query for Relative view's rolling window. Both ends inclusive. */
     async listInRange(startIso, endIso) {
-        const rows = await all(
-            `SELECT * FROM schedule_items
-       WHERE is_deleted = 0 AND event_date >= ? AND event_date <= ?
-       ORDER BY event_date ASC, event_time ASC`,
-            [startIso, endIso],
-        );
-        return rows.map(parseRow);
+        // "~" sorts after "#", so every time on endIso is included.
+        return byDate("gsi1sk BETWEEN :a AND :b", { ":a": startIso, ":b": `${endIso}~` });
     },
 
+    /**
+     * Everything changed after sinceIso, including soft-deleted events (so clients can
+     * remove them). Reads the whole partition: fine for a small team, but keep it off
+     * any tight polling loop.
+     */
     async listUpdatedSince(sinceIso) {
-        const rows = await all(
-            `SELECT * FROM schedule_items WHERE updated_at > ? ORDER BY updated_at ASC`,
-            [sinceIso],
-        );
-        return rows.map(parseRow);
+        const all = await queryAll({
+            KeyConditionExpression: "pk = :pk",
+            ExpressionAttributeValues: { ":pk": PK },
+            ConsistentRead: true,
+        });
+        return all
+            .filter((e) => e.updatedAt > sinceIso)
+            .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
     },
 
     async findById(id) {
-        const row = await get(`SELECT * FROM schedule_items WHERE id = ?`, [id]);
-        return parseRow(row);
+        if (!isValidId(id)) return null;
+        const result = await db.send(
+            new GetCommand({ TableName: TABLE, Key: key(id), ConsistentRead: true }),
+        );
+        return toEvent(result.Item);
     },
 
     async create({ title, subtitle, description, eventDate, eventTime, tags, author }) {
-        const { lastID } = await run(
-            `INSERT INTO schedule_items
-         (title, subtitle, description, event_date, event_time, tags, author_id, author_name, author_role)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [
-                title,
-                subtitle || null,
-                description || null,
-                eventDate,
-                eventTime,
-                JSON.stringify(tags || []),
-                author.id,
-                author.name,
-                author.role,
-            ],
+        const counter = await db.send(
+            new UpdateCommand({
+                TableName: TABLE,
+                Key: { pk: "COUNTER", sk: "SCHEDULE" },
+                UpdateExpression: "ADD lastId :one",
+                ExpressionAttributeValues: { ":one": 1 },
+                ReturnValues: "UPDATED_NEW",
+            }),
         );
+        const id = counter.Attributes.lastId;
+        const now = new Date().toISOString();
 
-        return Schedule.findById(lastID);
+        const event = {
+            id,
+            title,
+            subtitle: subtitle || null,
+            description: description || null,
+            eventDate,
+            eventTime,
+            tags: tags || [],
+            authorId: author.id,
+            author: author.name,
+            authorRole: author.role,
+            isEdited: false,
+            isDeleted: false,
+            deletedAt: null,
+            createdAt: now,
+            updatedAt: now,
+        };
+        await db.send(
+            new PutCommand({
+                TableName: TABLE,
+                Item: { ...key(id), ...gsiKeys(event), ...event },
+            }),
+        );
+        return event;
     },
 
     async update(id, changes) {
@@ -109,45 +140,54 @@ const Schedule = {
         if (!before || before.isDeleted) return null;
 
         const next = {
+            ...before,
             title: changes.title ?? before.title,
             subtitle: changes.subtitle ?? before.subtitle,
             description: changes.description ?? before.description,
-            eventDate: changes.eventDate ?? before.eventDate,
-            eventTime: changes.eventTime ?? before.eventTime,
+            eventDate: changes.eventDate || before.eventDate, // "" would break the index key
+            eventTime: changes.eventTime || before.eventTime,
             tags: changes.tags ?? before.tags,
+            isEdited: true,
+            updatedAt: new Date().toISOString(),
         };
 
-        await run(
-            `UPDATE schedule_items
-       SET title = ?, subtitle = ?, description = ?, event_date = ?, event_time = ?, tags = ?,
-           is_edited = 1, updated_at = datetime('now')
-       WHERE id = ?`,
-            [
-                next.title,
-                next.subtitle,
-                next.description,
-                next.eventDate,
-                next.eventTime,
-                JSON.stringify(next.tags),
-                id,
-            ],
-        );
-
-        return Schedule.findById(id);
+        try {
+            await db.send(
+                new PutCommand({
+                    TableName: TABLE,
+                    Item: { ...key(id), ...gsiKeys(next), ...next },
+                    // Don't resurrect an event that was deleted while we were editing.
+                    ConditionExpression: "attribute_exists(pk) AND isDeleted = :no",
+                    ExpressionAttributeValues: { ":no": false },
+                }),
+            );
+        } catch (error) {
+            if (error.name === "ConditionalCheckFailedException") return null;
+            throw error;
+        }
+        return next;
     },
 
     async softDelete(id) {
-        const before = await Schedule.findById(id);
-        if (!before || before.isDeleted) return null;
-
-        await run(
-            `UPDATE schedule_items
-       SET is_deleted = 1, deleted_at = datetime('now'), updated_at = datetime('now')
-       WHERE id = ?`,
-            [id],
-        );
-
-        return Schedule.findById(id);
+        if (!isValidId(id)) return null;
+        const now = new Date().toISOString();
+        try {
+            const result = await db.send(
+                new UpdateCommand({
+                    TableName: TABLE,
+                    Key: key(id),
+                    UpdateExpression:
+                        "SET isDeleted = :yes, deletedAt = :now, updatedAt = :now REMOVE gsi1pk, gsi1sk",
+                    ConditionExpression: "attribute_exists(pk) AND isDeleted = :no",
+                    ExpressionAttributeValues: { ":yes": true, ":no": false, ":now": now },
+                    ReturnValues: "ALL_NEW",
+                }),
+            );
+            return toEvent(result.Attributes);
+        } catch (error) {
+            if (error.name === "ConditionalCheckFailedException") return null;
+            throw error;
+        }
     },
 };
 
