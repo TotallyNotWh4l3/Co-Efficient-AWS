@@ -50,6 +50,9 @@ async function create(req, res) {
             role: created.role,
         });
     } catch (error) {
+        if (error.code === "USERNAME_TAKEN") {
+            return res.status(409).json({ message: "Username already exists." });
+        }
         console.error(error);
         res.status(500).json({ message: "Internal server error." });
     }

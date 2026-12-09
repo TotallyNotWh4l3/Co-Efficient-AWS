@@ -49,7 +49,7 @@ async function login(req, res) {
     try {
         const { username, password } = req.body;
 
-        if (!username || !password) {
+        if (typeof username !== "string" || typeof password !== "string" || !username || !password) {
             return res.status(400).json({
                 message: "Username and password are required.",
             });

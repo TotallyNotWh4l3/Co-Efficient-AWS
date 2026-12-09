@@ -1,91 +1,37 @@
+// ユーザー設定モデル (DynamoDB): SETTINGS#<userId> / #
+import { DeleteCommand, GetCommand, PutCommand } from "@aws-sdk/lib-dynamodb";
+import { db, TABLE } from "../../shared/aws/dynamo.js";
 
-// ===================================================
-// ファイル名: UserSettings.js
-// 作成日: 2026/08/27
-// 作成者: ゴンザガ　ウェイン
-// 概要: ユーザー設定モデル — CRUD、アップサート
-// ===================================================
-
-import db from "../../shared/db/database.js";
+const key = (userId) => ({ pk: `SETTINGS#${Number(userId)}`, sk: "#" });
 
 async function findByUserId(userId) {
-    const result = await db.execute({
-        sql: `
-            SELECT *
-            FROM user_settings
-            WHERE user_id = ?
-        `,
-        args: [userId],
-    });
-
-    const row = result.rows[0];
-    if (!row) return null;
-
+    const { Item } = await db.send(
+        new GetCommand({ TableName: TABLE, Key: key(userId), ConsistentRead: true }),
+    );
+    if (!Item) return null;
     return {
-        ...row,
-        settings: JSON.parse(row.settings_json),
+        user_id: Number(userId),
+        settings: JSON.parse(Item.settings_json),
+        updated_at: Item.updated_at,
     };
 }
 
-async function create(userId, settings) {
-    const result = await db.execute({
-        sql: `
-            INSERT INTO user_settings (
-                user_id,
-                settings_json
-            )
-            VALUES (?, ?)
-        `,
-        args: [userId, JSON.stringify(settings)],
-    });
-
-    return Number(result.lastInsertRowid);
-}
-
-async function updateByUserId(userId, settings) {
-    const result = await db.execute({
-        sql: `
-            UPDATE user_settings
-            SET
-                settings_json = ?,
-                updated_at = CURRENT_TIMESTAMP
-            WHERE
-                user_id = ?
-        `,
-        args: [JSON.stringify(settings), userId],
-    });
-
-    return result.rowsAffected;
+async function upsert(userId, settings) {
+    await db.send(
+        new PutCommand({
+            TableName: TABLE,
+            Item: {
+                ...key(userId),
+                settings_json: JSON.stringify(settings),
+                updated_at: new Date().toISOString(),
+            },
+        }),
+    );
+    return 1;
 }
 
 async function deleteByUserId(userId) {
-    const result = await db.execute({
-        sql: `
-            DELETE FROM user_settings
-            WHERE user_id = ?
-        `,
-        args: [userId],
-    });
-
-    return result.rowsAffected;
+    await db.send(new DeleteCommand({ TableName: TABLE, Key: key(userId) }));
 }
 
-async function upsert(userId, settings) {
-    const existing = await findByUserId(userId);
-
-    if (existing) {
-        return updateByUserId(userId, settings);
-    }
-
-    return create(userId, settings);
-}
-
-export default {
-    findByUserId,
-
-    create,
-    updateByUserId,
-    deleteByUserId,
-
-    upsert,
-};
+export default { findByUserId, upsert, deleteByUserId };

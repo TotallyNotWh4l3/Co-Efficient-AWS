@@ -6,7 +6,7 @@
 // 概要: パスワードヘルパー関数
 // ===================================================
 
-import bcrypt from "bcrypt";
+import bcrypt from "bcryptjs";
 
 const SALT_ROUNDS = 10;
 
