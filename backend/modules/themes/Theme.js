@@ -1,127 +1,53 @@
+// テーマモデル (DynamoDB): THEMES / <id>
+import { PutCommand } from "@aws-sdk/lib-dynamodb";
+import { db, TABLE } from "../../shared/aws/dynamo.js";
+import { collection } from "../../shared/aws/collection.js";
 
-// ===================================================
-// ファイル名: Theme.js
-// 作成日: 2026/08/27
-// 作成者: ゴンザガ　ウェイン
-// 概要: テーマモデル — CRUD、テーマ管理
-// ===================================================
+const themes = collection("THEMES");
 
-import db from "../../shared/db/database.js";
-
-function mapRow(row) {
-    if (!row) return null;
-
-    return {
-        id: row.id,
-        userId: row.user_id,
-        name: row.name,
-        builtIn: Boolean(row.built_in),
-        basedOn: row.based_on,
-        appearance: JSON.parse(row.appearance),
-        createdAt: row.created_at,
-    };
+async function put(record, condition) {
+    await db.send(
+        new PutCommand({
+            TableName: TABLE,
+            Item: { ...record, ...themes.key(record.id) },
+            ConditionExpression: condition,
+        }),
+    );
 }
 
-async function findAll() {
-    const result = await db.execute({
-        sql: `
-            SELECT *
-            FROM themes
-            ORDER BY built_in DESC, created_at ASC
-        `,
-        args: [],
-    });
+const findAll = () => themes.list();
+const findById = (id) => themes.get(id);
 
-    return result.rows.map(mapRow);
-}
-
-async function findById(id) {
-    const result = await db.execute({
-        sql: `
-            SELECT *
-            FROM themes
-            WHERE id = ?
-        `,
-        args: [id],
-    });
-
-    return mapRow(result.rows[0]);
-}
-
-async function create(theme) {
-    const { id, userId, name, builtIn = false, basedOn = null, appearance } = theme;
-
-    await db.execute({
-        sql: `
-            INSERT INTO themes (
-                id,
-                user_id,
-                name,
-                built_in,
-                based_on,
-                appearance
-            )
-            VALUES (?, ?, ?, ?, ?, ?)
-        `,
-        args: [id, userId, name, builtIn ? 1 : 0, basedOn, JSON.stringify(appearance)],
-    });
-
+// Fails if the id already exists, so a client-supplied id can't overwrite a theme.
+async function create({ id, userId, name, builtIn = false, basedOn = null, appearance }) {
+    await put(
+        { id, userId, name, builtIn, basedOn, appearance, createdAt: new Date().toISOString() },
+        "attribute_not_exists(pk)",
+    );
     return id;
 }
 
-// allowBuiltIn: only admins should ever pass true (enforced in the
-// controller) — lets an admin edit a built-in theme's appearance/name,
-// while everyone else remains blocked at the SQL level as before.
 async function update(id, updates, allowBuiltIn = false) {
-    const fields = [];
-    const values = [];
+    const existing = await themes.get(id);
+    if (!existing || (existing.builtIn && !allowBuiltIn)) return 0;
+    if (updates.name === undefined && updates.appearance === undefined) return 0;
 
-    if (updates.name !== undefined) {
-        fields.push("name = ?");
-        values.push(updates.name);
-    }
-
-    if (updates.appearance !== undefined) {
-        fields.push("appearance = ?");
-        values.push(JSON.stringify(updates.appearance));
-    }
-
-    if (fields.length === 0) {
-        return 0;
-    }
-
-    values.push(id);
-
-    const builtInClause = allowBuiltIn ? "" : "AND built_in = 0";
-
-    const result = await db.execute({
-        sql: `
-            UPDATE themes
-            SET ${fields.join(", ")}
-            WHERE id = ? ${builtInClause}
-        `,
-        args: values,
-    });
-
-    return result.rowsAffected;
+    await put(
+        {
+            ...existing,
+            name: updates.name ?? existing.name,
+            appearance: updates.appearance ?? existing.appearance,
+        },
+        "attribute_exists(pk)",
+    );
+    return 1;
 }
 
 async function deleteById(id) {
-    const result = await db.execute({
-        sql: `
-            DELETE FROM themes
-            WHERE id = ? AND built_in = 0
-        `,
-        args: [id],
-    });
-
-    return result.rowsAffected;
+    const existing = await themes.get(id);
+    if (!existing || existing.builtIn) return 0;
+    await themes.remove(id);
+    return 1;
 }
 
-export default {
-    findAll,
-    findById,
-    create,
-    update,
-    deleteById,
-};
+export default { findAll, findById, create, update, deleteById };

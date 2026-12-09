@@ -8,6 +8,9 @@ import serverless from "serverless-http";
 import authRoutes from "./modules/auth/authRoutes.js";
 import settingsRoutes from "./modules/settings/settingsRoutes.js";
 import userRoutes from "./modules/users/userRoutes.js";
+import dashboardRoutes from "./modules/dashboard/dashboardRoutes.js";
+import themeRoutes from "./modules/themes/themeRoutes.js";
+import locationRoutes from "./modules/locations/locationRoutes.js";
 
 if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
     throw new Error("JWT_SECRET must be set (32+ characters).");
@@ -31,5 +34,8 @@ app.get("/api/time", (req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/settings", settingsRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/themes", themeRoutes);
+app.use("/api/locations", locationRoutes);
 
 export const handler = serverless(app);

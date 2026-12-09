@@ -150,6 +150,7 @@ async function deleteById(id) {
                 { Delete: { TableName: TABLE, Key: userKey(id) } },
                 { Delete: { TableName: TABLE, Key: nameKey(user.username) } },
                 { Delete: { TableName: TABLE, Key: { pk: `SETTINGS#${user.id}`, sk: "#" } } },
+                { Delete: { TableName: TABLE, Key: { pk: `DASHBOARD#${user.id}`, sk: "#" } } },
             ],
         }),
     );

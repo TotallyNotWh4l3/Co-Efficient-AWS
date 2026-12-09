@@ -25,7 +25,7 @@ Copy these files over the new AWS repo (not the LAN repo), then:
 In Amplify set VITE_API_URL to that URL + `api` (the URL already ends in /), then redeploy the frontend.
 
 ## 6. Allow the Amplify domain (no trailing slash)
-    aws cloudformation deploy --template-file ../infra/template.yaml --stack-name coefficient --capabilities CAPABILITY_IAM --parameter-overrides "AllowedOrigins=https://main.XXXX.amplifyapp.com"
+    aws cloudformation deploy --template-file ../infra/template.yaml --stack-name coefficient --capabilities CAPABILITY_IAM --parameter-overrides "AllowedOrigins=https://co-efficient-aws.amplify.app"
 
 ## Notes
 - Only auth, users and settings work. server.js and the SQLite scripts no longer work for these modules.

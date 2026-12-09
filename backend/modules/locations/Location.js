@@ -1,166 +1,74 @@
-// ===================================================
-// ファイル名: Location.js
-// 作成日: 2026/08/27
-// 作成者: ゴンザガ　ウェイン
-// 概要: ロケーションモデル — CRUD、位置情報管理
-// ===================================================
+// ロケーションモデル (DynamoDB)
+//   LOCATIONS / <id>             location record
+//   LOCATIONNAME#<name> / #      keeps names unique
+import { TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
+import { db, TABLE } from "../../shared/aws/dynamo.js";
+import { collection } from "../../shared/aws/collection.js";
 
-import db from "../../shared/db/database.js";
+const locations = collection("LOCATIONS");
+const nameKey = (name) => ({ pk: `LOCATIONNAME#${name}`, sk: "#" });
 
-function mapRow(row) {
-    if (!row) return null;
+const claimName = (name) => ({
+    Put: { TableName: TABLE, Item: nameKey(name), ConditionExpression: "attribute_not_exists(pk)" },
+});
+const putRecord = (record) => ({
+    Put: { TableName: TABLE, Item: { ...record, ...locations.key(record.id) } },
+});
 
-    return {
-        id: row.id,
-        userId: row.user_id,
-        name: row.name,
-        latitude: row.latitude,
-        longitude: row.longitude,
-        timezone: row.timezone,
-        builtIn: Boolean(row.built_in),
-        createdAt: row.created_at,
-    };
+async function write(TransactItems) {
+    try {
+        await db.send(new TransactWriteCommand({ TransactItems }));
+    } catch (error) {
+        if (error.CancellationReasons?.some((r) => r.Code === "ConditionalCheckFailed")) {
+            // Same message SQLite used; the controller checks for it.
+            throw new Error("UNIQUE constraint failed: locations.name");
+        }
+        throw error;
+    }
 }
 
-async function findAllByUserId(userId) {
-    const result = await db.execute({
-        sql: `
-            SELECT *
-            FROM locations
-            WHERE user_id = ?
-            ORDER BY built_in DESC, created_at ASC
-        `,
-        args: [userId],
-    });
+const findAll = () => locations.list();
+const findById = (id) => locations.get(id);
+const findAllByUserId = async (userId) =>
+    (await locations.list()).filter((l) => l.userId === userId);
 
-    return result.rows.map(mapRow);
-}
-
-/**
- * Locations are shared/global (one list everyone sees), not per-user —
- * user_id on the row just tracks who created it. This lists all of them.
- */
-async function findAll() {
-    const result = await db.execute({
-        sql: `
-            SELECT *
-            FROM locations
-            ORDER BY built_in DESC, created_at ASC
-        `,
-        args: [],
-    });
-
-    return result.rows.map(mapRow);
-}
-
-async function findById(id) {
-    const result = await db.execute({
-        sql: `
-            SELECT *
-            FROM locations
-            WHERE id = ?
-        `,
-        args: [id],
-    });
-
-    return mapRow(result.rows[0]);
-}
-
-/**
- * userId here means "created by" (an audit trail of who added it), not an
- * owner — the row is visible/usable by everyone once created. Only the
- * controller layer restricts *who* is allowed to call this (admin/manager).
- */
 async function create(location) {
-    const {
-        id,
-        userId,
-        name,
-        latitude,
-        longitude,
-        timezone = "Asia/Tokyo",
-        builtIn = false,
-    } = location;
-
-    await db.execute({
-        sql: `
-            INSERT INTO locations (
-                id,
-                user_id,
-                name,
-                latitude,
-                longitude,
-                timezone,
-                built_in
-            )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-        `,
-        args: [id, userId, name, latitude, longitude, timezone, builtIn ? 1 : 0],
-    });
-
+    const { id, userId, name, latitude, longitude, timezone = "Asia/Tokyo", builtIn = false } = location;
+    const record = {
+        id, userId, name, latitude, longitude, timezone, builtIn,
+        createdAt: new Date().toISOString(),
+    };
+    await write([claimName(name), putRecord(record)]);
     return id;
 }
 
 async function update(id, updates) {
-    const fields = [];
-    const values = [];
+    const existing = await locations.get(id);
+    if (!existing) return 0;
 
-    if (updates.name !== undefined) {
-        fields.push("name = ?");
-        values.push(updates.name);
+    const next = { ...existing };
+    for (const field of ["name", "latitude", "longitude", "timezone"]) {
+        if (updates[field] !== undefined) next[field] = updates[field];
     }
 
-    if (updates.latitude !== undefined) {
-        fields.push("latitude = ?");
-        values.push(updates.latitude);
+    const items = [putRecord(next)];
+    if (next.name !== existing.name) {
+        items.push(claimName(next.name), {
+            Delete: { TableName: TABLE, Key: nameKey(existing.name) },
+        });
     }
-
-    if (updates.longitude !== undefined) {
-        fields.push("longitude = ?");
-        values.push(updates.longitude);
-    }
-
-    if (updates.timezone !== undefined) {
-        fields.push("timezone = ?");
-        values.push(updates.timezone);
-    }
-
-    if (fields.length === 0) {
-        return 0;
-    }
-
-    values.push(id);
-
-    const result = await db.execute({
-        sql: `
-            UPDATE locations
-            SET ${fields.join(", ")}
-            WHERE id = ?
-        `,
-        args: values,
-    });
-
-    return result.rowsAffected;
+    await write(items);
+    return 1;
 }
 
 async function deleteById(id) {
-    const result = await db.execute({
-        sql: `
-            DELETE FROM locations
-            WHERE id = ? AND built_in = 0
-        `,
-        args: [id],
-    });
-
-    return result.rowsAffected;
+    const existing = await locations.get(id);
+    if (!existing || existing.builtIn) return 0;
+    await write([
+        { Delete: { TableName: TABLE, Key: locations.key(id) } },
+        { Delete: { TableName: TABLE, Key: nameKey(existing.name) } },
+    ]);
+    return 1;
 }
 
-export default {
-    findAllByUserId,
-    findAll,
-    findById,
-
-    create,
-    update,
-    deleteById,
-};
+export default { findAllByUserId, findAll, findById, create, update, deleteById };

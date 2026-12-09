@@ -2,22 +2,13 @@
 // ファイル名: Dashboard.js
 // 作成日: 2026/08/27
 // 作成者: ゴンザガ　ウェイン
-// 概要: ダッシュボードモデル — CRUD、レイアウト管理
+// 概要: ダッシュボードモデル (DynamoDB) — 1ユーザー1アイテム: DASHBOARD#<userId> / #
 // ===================================================
 
-import { run, get, all } from "../../shared/db/dbHelpers.js";
+import { GetCommand, PutCommand } from "@aws-sdk/lib-dynamodb";
+import { db, TABLE } from "../../shared/aws/dynamo.js";
 import { DEFAULT_DASHBOARD } from "../../../shared/constants/defaults/defaultDashboard.js";
 import { footprint, canPlaceAt, reflowModules } from "../../../shared/utils/grid.js";
-
-function parseModuleRow(row) {
-    return {
-        id: row.id,
-        type: row.type,
-        settings: JSON.parse(row.settings_json || "{}"),
-        layout: JSON.parse(row.layout_json || '{"w":1,"h":1}'),
-        cellIndex: row.cell_index,
-    };
-}
 
 /**
  * Finds the first empty cell (lowest index, row-major) that a w x h module
@@ -56,407 +47,231 @@ function findFirstFreeCell(existingModules, columns, rows, w, h) {
     }
 }
 
-const Dashboard = {
-    /** Creates this user's dashboard row + default modules, only if they don't have one yet. */
-    async ensureSeeded(userId) {
-        const existing = await get(`SELECT user_id FROM dashboard_settings WHERE user_id = ?`, [
-            userId,
-        ]);
-        if (existing) return;
+// Upper bounds keep a bad request from making the placement loops run until timeout.
+const MAX_COLUMNS = 12;
+const MAX_ROWS = 50;
 
-        await run(
-            `INSERT INTO dashboard_settings (user_id, name, columns, rows, gap, padding) VALUES (?, ?, ?, ?, ?, ?)`,
-            [
-                userId,
-                DEFAULT_DASHBOARD.name,
-                DEFAULT_DASHBOARD.layout.columns,
-                DEFAULT_DASHBOARD.layout.rows,
-                DEFAULT_DASHBOARD.layout.gap,
-                DEFAULT_DASHBOARD.layout.padding,
-            ],
-        );
+const clamp = (value, max, fallback = 1) => {
+    const n = Math.trunc(Number(value));
+    return Number.isFinite(n) ? Math.max(1, Math.min(max, n)) : fallback;
+};
 
-        const modules = DEFAULT_DASHBOARD.modules ?? [];
-        for (const module of modules) {
-            await run(
-                `INSERT INTO dashboard_modules (id, user_id, type, settings_json, layout_json, cell_index)
-                 VALUES (?, ?, ?, ?, ?, ?)`,
-                [
-                    crypto.randomUUID(),
-                    userId,
-                    module.type,
-                    JSON.stringify(module.settings ?? {}),
-                    JSON.stringify(module.layout ?? { w: 1, h: 1 }),
-                    module.cellIndex ?? 0,
-                ],
-            );
+const key = (userId) => ({ pk: `DASHBOARD#${Number(userId)}`, sk: "#" });
+
+async function load(userId) {
+    const result = await db.send(
+        new GetCommand({ TableName: TABLE, Key: key(userId), ConsistentRead: true }),
+    );
+    return result.Item;
+}
+
+function defaultItem(userId) {
+    const { columns, rows, gap, padding } = DEFAULT_DASHBOARD.layout;
+    return {
+        ...key(userId),
+        name: DEFAULT_DASHBOARD.name,
+        columns,
+        rows,
+        gap,
+        padding,
+        modules: (DEFAULT_DASHBOARD.modules ?? []).map((module) => ({
+            id: crypto.randomUUID(),
+            type: module.type,
+            settings: module.settings ?? {},
+            layout: module.layout ?? { w: 1, h: 1 },
+            cellIndex: module.cellIndex ?? 0,
+        })),
+        version: 1,
+    };
+}
+
+// Writes only if nobody else saved since we read (version check).
+async function save(item, expectedVersion) {
+    await db.send(
+        new PutCommand({
+            TableName: TABLE,
+            Item: { ...item, version: (expectedVersion ?? 0) + 1 },
+            ...(expectedVersion === undefined
+                ? { ConditionExpression: "attribute_not_exists(pk)" }
+                : {
+                      ConditionExpression: "version = :v",
+                      ExpressionAttributeValues: { ":v": expectedVersion },
+                  }),
+        }),
+    );
+}
+
+// Read, change, write; retries when two requests collide. `change` edits the
+// item in place and returns the result to hand back to the caller.
+async function mutate(userId, change) {
+    for (let attempt = 0; ; attempt += 1) {
+        const stored = await load(userId);
+        const item = stored ?? defaultItem(userId);
+        const before = JSON.stringify(item);
+        const result = change(item);
+        if (stored && JSON.stringify(item) === before) return result;
+        try {
+            await save(item, stored?.version);
+            return result;
+        } catch (error) {
+            if (error.name !== "ConditionalCheckFailedException" || attempt >= 4) throw error;
         }
+    }
+}
+
+function toState(item) {
+    return {
+        id: "main",
+        name: item?.name ?? "Main Dashboard",
+        layout: {
+            columns: item?.columns ?? 3,
+            rows: item?.rows ?? 4,
+            gap: item?.gap ?? 16,
+            padding: item?.padding ?? 16,
+        },
+        modules: [...(item?.modules ?? [])].sort((a, b) => a.cellIndex - b.cellIndex),
+    };
+}
+
+const homeLayout = (w, h, cellIndex, columns) => ({
+    w,
+    h,
+    hc: cellIndex % columns,
+    hr: Math.floor(cellIndex / columns),
+});
+
+const Dashboard = {
+    /** Creates this user's dashboard with the default modules, only if they don't have one yet. */
+    async ensureSeeded(userId) {
+        await mutate(userId, () => {});
     },
 
     async getState(userId) {
-        const settingsRow = await get(`SELECT * FROM dashboard_settings WHERE user_id = ?`, [
-            userId,
-        ]);
-        const moduleRows = await all(
-            `SELECT * FROM dashboard_modules WHERE user_id = ? ORDER BY cell_index ASC`,
-            [userId],
-        );
-
-        return {
-            id: "main",
-            name: settingsRow?.name ?? "Main Dashboard",
-            layout: {
-                columns: settingsRow?.columns ?? 3,
-                rows: settingsRow?.rows ?? 4,
-                gap: settingsRow?.gap ?? 16,
-                padding: settingsRow?.padding ?? 16,
-            },
-            modules: moduleRows.map(parseModuleRow),
-        };
+        return toState(await load(userId));
     },
 
     async updateLayout(userId, updates) {
-        const fields = [];
-        const values = [];
+        return mutate(userId, (item) => {
+            if (typeof updates.name === "string") item.name = updates.name.slice(0, 100);
+            if (updates.gap !== undefined) item.gap = updates.gap;
+            if (updates.padding !== undefined) item.padding = updates.padding;
 
-        if (updates.name !== undefined) {
-            fields.push("name = ?");
-            values.push(updates.name);
-        }
-        if (updates.columns !== undefined) {
-            fields.push("columns = ?");
-            values.push(updates.columns);
-        }
-        if (updates.rows !== undefined) {
-            fields.push("rows = ?");
-            values.push(updates.rows);
-        }
-        if (updates.gap !== undefined) {
-            fields.push("gap = ?");
-            values.push(updates.gap);
-        }
-        if (updates.padding !== undefined) {
-            fields.push("padding = ?");
-            values.push(updates.padding);
-        }
+            // Changing columns/rows changes what every cellIndex means, so re-flow.
+            const changedModuleIds = [];
+            if (updates.columns !== undefined || updates.rows !== undefined) {
+                const columns = clamp(updates.columns ?? item.columns, MAX_COLUMNS);
+                const rows = clamp(updates.rows ?? item.rows, MAX_ROWS);
+                const result = reflowModules(item.modules, item.columns, columns, rows);
 
-        if (fields.length === 0) return Dashboard.getState(userId);
-
-        // Changing columns/rows changes what every stored cell_index means
-        // (it is row-major), so re-flow the modules first and keep them in
-        // sync with the new grid. Rows may be raised above the requested
-        // value if the modules genuinely don't fit.
-        let changedModules = [];
-        if (updates.columns !== undefined || updates.rows !== undefined) {
-            const before = await get(
-                `SELECT columns, rows FROM dashboard_settings WHERE user_id = ?`,
-                [userId],
-            );
-            const oldColumns = before?.columns ?? 3;
-            const newColumns = updates.columns ?? oldColumns;
-            const requestedRows = updates.rows ?? before?.rows ?? 4;
-
-            const moduleRows = await all(`SELECT * FROM dashboard_modules WHERE user_id = ?`, [
-                userId,
-            ]);
-            const current = moduleRows.map(parseModuleRow);
-            const result = reflowModules(current, oldColumns, newColumns, requestedRows);
-
-            for (const next of result.modules) {
-                const prev = current.find((m) => m.id === next.id);
-                if (
-                    prev.cellIndex !== next.cellIndex ||
-                    JSON.stringify(prev.layout) !== JSON.stringify(next.layout)
-                ) {
-                    await run(
-                        `UPDATE dashboard_modules SET layout_json = ?, cell_index = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?`,
-                        [JSON.stringify(next.layout), next.cellIndex, next.id, userId],
-                    );
-                    changedModules.push(next.id);
+                for (const next of result.modules) {
+                    const module = item.modules.find((m) => m.id === next.id);
+                    const same =
+                        module.cellIndex === next.cellIndex &&
+                        ["w", "h", "hc", "hr"].every((k) => module.layout[k] === next.layout[k]);
+                    if (same) continue;
+                    module.cellIndex = next.cellIndex;
+                    module.layout = next.layout;
+                    changedModuleIds.push(next.id);
                 }
+                item.columns = columns;
+                item.rows = result.rows;
             }
 
-            if (result.rows !== requestedRows) {
-                const i = fields.findIndex((f) => f.startsWith("rows"));
-                if (i >= 0) values[i] = result.rows;
-                else {
-                    fields.push("rows = ?");
-                    values.push(result.rows);
-                }
-            }
-        }
-
-        fields.push("updated_at = datetime('now')");
-        values.push(userId);
-
-        await run(`UPDATE dashboard_settings SET ${fields.join(", ")} WHERE user_id = ?`, values);
-        const state = await Dashboard.getState(userId);
-        state.changedModuleIds = changedModules;
-        return state;
-    },
-
-    /**
-     * Adds a module into the first empty (invisible) cell it fits in —
-     * never just appended after the last module — so gaps a user left
-     * between existing modules get filled before any new row is used, and
-     * the grid only grows past its configured row count if it genuinely
-     * has no room left.
-     *
-     * `layout` is the module's requested cell-span ({ w, h }), picked by
-     * the user from a fixed set of sizes (1x1, 2x1, 1x2, 2x2, ...) rather
-     * than freeform pixel dragging. Defaults to 1x1 to preserve existing
-     * behavior for any caller that doesn't pass one. Spans wider or taller
-     * than the grid itself are clamped down to fit, since a module that
-     * could never be placed would otherwise loop addModule forever.
-     */
-    async addModule(userId, type, settings, layout) {
-        const settingsRow = await get(
-            `SELECT columns, rows FROM dashboard_settings WHERE user_id = ?`,
-            [userId],
-        );
-        const columns = settingsRow?.columns ?? 3;
-        const configuredRows = settingsRow?.rows ?? 4;
-
-        const existingRows = await all(
-            `SELECT cell_index, layout_json FROM dashboard_modules WHERE user_id = ?`,
-            [userId],
-        );
-        const existingModules = existingRows.map((row) => ({
-            cellIndex: row.cell_index,
-            layout: JSON.parse(row.layout_json || '{"w":1,"h":1}'),
-        }));
-
-        const w = Math.max(1, Math.min(columns, layout?.w ?? 1));
-        const h = Math.max(1, layout?.h ?? 1);
-        const { cellIndex, rows: neededRows } = findFirstFreeCell(
-            existingModules,
-            columns,
-            configuredRows,
-            w,
-            h,
-        );
-
-        if (neededRows !== configuredRows) {
-            await run(
-                `UPDATE dashboard_settings SET rows = ?, updated_at = datetime('now') WHERE user_id = ?`,
-                [neededRows, userId],
-            );
-        }
-
-        const id = crypto.randomUUID();
-        await run(
-            `INSERT INTO dashboard_modules (id, user_id, type, settings_json, layout_json, cell_index)
-             VALUES (?, ?, ?, ?, ?, ?)`,
-            [
-                id,
-                userId,
-                type,
-                JSON.stringify(settings ?? {}),
-                JSON.stringify({
-                    w,
-                    h,
-                    hc: cellIndex % columns,
-                    hr: Math.floor(cellIndex / columns),
-                }),
-                cellIndex,
-            ],
-        );
-
-        const row = await get(`SELECT * FROM dashboard_modules WHERE id = ? AND user_id = ?`, [
-            id,
-            userId,
-        ]);
-        return parseModuleRow(row);
-    },
-
-    /**
-     * Changes an existing module's cell-span (e.g. 1x1 -> 2x1). Tries to
-     * keep the module at its current cell_index first — if the new span
-     * still fits there without overlapping any other module or spilling
-     * off the grid, only layout_json changes. Otherwise it's re-placed
-     * into the first free cell the new span fits in (growing the grid by
-     * a row if needed), the same rule addModule uses.
-     */
-    async updateModuleLayout(userId, moduleId, layout) {
-        const target = await get(`SELECT * FROM dashboard_modules WHERE id = ? AND user_id = ?`, [
-            moduleId,
-            userId,
-        ]);
-        if (!target) return null;
-
-        const settingsRow = await get(
-            `SELECT columns, rows FROM dashboard_settings WHERE user_id = ?`,
-            [userId],
-        );
-        const columns = settingsRow?.columns ?? 3;
-        const configuredRows = settingsRow?.rows ?? 4;
-
-        const w = Math.max(1, Math.min(columns, layout?.w ?? 1));
-        const h = Math.max(1, layout?.h ?? 1);
-
-        const otherRows = await all(
-            `SELECT cell_index, layout_json FROM dashboard_modules WHERE user_id = ? AND id != ?`,
-            [userId, moduleId],
-        );
-        const otherModules = otherRows.map((row) => ({
-            cellIndex: row.cell_index,
-            layout: JSON.parse(row.layout_json || '{"w":1,"h":1}'),
-        }));
-
-        const occupied = new Set();
-        for (const module of otherModules) {
-            for (const cell of footprint(
-                module.cellIndex,
-                module.layout?.w ?? 1,
-                module.layout?.h ?? 1,
-                columns,
-            )) {
-                occupied.add(cell);
-            }
-        }
-
-        const startCol = target.cell_index % columns;
-        const startRow = Math.floor(target.cell_index / columns);
-        const fitsInPlace =
-            startCol + w <= columns &&
-            startRow + h <= configuredRows &&
-            footprint(target.cell_index, w, h, columns).every((cell) => !occupied.has(cell));
-
-        let cellIndex = target.cell_index;
-        if (!fitsInPlace) {
-            const placed = findFirstFreeCell(otherModules, columns, configuredRows, w, h);
-            cellIndex = placed.cellIndex;
-            if (placed.rows !== configuredRows) {
-                await run(
-                    `UPDATE dashboard_settings SET rows = ?, updated_at = datetime('now') WHERE user_id = ?`,
-                    [placed.rows, userId],
-                );
-            }
-        }
-
-        await run(
-            `UPDATE dashboard_modules SET layout_json = ?, cell_index = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?`,
-            [
-                JSON.stringify({
-                    w,
-                    h,
-                    hc: cellIndex % columns,
-                    hr: Math.floor(cellIndex / columns),
-                }),
-                cellIndex,
-                moduleId,
-                userId,
-            ],
-        );
-
-        const updated = await get(`SELECT * FROM dashboard_modules WHERE id = ? AND user_id = ?`, [
-            moduleId,
-            userId,
-        ]);
-        return parseModuleRow(updated);
-    },
-
-    /**
-     * Moves a module's top-left corner to `cellIndex` without changing its
-     * size. The destination has to fit entirely inside the current
-     * columns x rows grid and not overlap any other module — unlike a
-     * resize, a move never grows the grid or bumps another module, so what
-     * the user picked in the position preview is exactly where it lands.
-     *
-     * Returns null (module not found), { error: "out_of_bounds" | "occupied" },
-     * or { module }.
-     */
-    async moveModule(userId, moduleId, cellIndex) {
-        const target = await get(`SELECT * FROM dashboard_modules WHERE id = ? AND user_id = ?`, [
-            moduleId,
-            userId,
-        ]);
-        if (!target) return null;
-
-        const settingsRow = await get(
-            `SELECT columns, rows FROM dashboard_settings WHERE user_id = ?`,
-            [userId],
-        );
-        const columns = settingsRow?.columns ?? 3;
-        const rows = settingsRow?.rows ?? 4;
-
-        const { w = 1, h = 1 } = JSON.parse(target.layout_json || '{"w":1,"h":1}');
-
-        const otherRows = await all(
-            `SELECT cell_index, layout_json FROM dashboard_modules WHERE user_id = ? AND id != ?`,
-            [userId, moduleId],
-        );
-        const others = otherRows.map((row) => ({
-            cellIndex: row.cell_index,
-            layout: JSON.parse(row.layout_json || '{"w":1,"h":1}'),
-        }));
-
-        const check = canPlaceAt({
-            col: cellIndex % columns,
-            row: Math.floor(cellIndex / columns),
-            w,
-            h,
-            columns,
-            rows,
-            others,
+            return { ...toState(item), changedModuleIds };
         });
-        if (!check.ok) return { error: check.reason };
+    },
 
-        await run(
-            `UPDATE dashboard_modules SET cell_index = ?, layout_json = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?`,
-            [
+    /** Adds a module into the first empty cell it fits in, growing the rows only if needed. */
+    async addModule(userId, type, settings, layout) {
+        return mutate(userId, (item) => {
+            const w = clamp(layout?.w ?? 1, item.columns);
+            const h = clamp(layout?.h ?? 1, MAX_ROWS);
+            const { cellIndex, rows } = findFirstFreeCell(item.modules, item.columns, item.rows, w, h);
+            const module = {
+                id: crypto.randomUUID(),
+                type,
+                settings: settings ?? {},
+                layout: homeLayout(w, h, cellIndex, item.columns),
                 cellIndex,
-                // A deliberate move also becomes the module's new "home".
-                JSON.stringify({
-                    w,
-                    h,
-                    hc: cellIndex % columns,
-                    hr: Math.floor(cellIndex / columns),
-                }),
-                moduleId,
-                userId,
-            ],
-        );
+            };
+            item.rows = rows;
+            item.modules.push(module);
+            return module;
+        });
+    },
 
-        const updated = await get(`SELECT * FROM dashboard_modules WHERE id = ? AND user_id = ?`, [
-            moduleId,
-            userId,
-        ]);
-        return { module: parseModuleRow(updated) };
+    /** Resizes in place if it still fits, otherwise re-places it like addModule does. */
+    async updateModuleLayout(userId, moduleId, layout) {
+        return mutate(userId, (item) => {
+            const target = item.modules.find((m) => m.id === moduleId);
+            if (!target) return null;
+
+            const { columns, rows } = item;
+            const w = clamp(layout?.w ?? 1, columns);
+            const h = clamp(layout?.h ?? 1, MAX_ROWS);
+            const others = item.modules.filter((m) => m.id !== moduleId);
+
+            const fitsInPlace = canPlaceAt({
+                col: target.cellIndex % columns,
+                row: Math.floor(target.cellIndex / columns),
+                w,
+                h,
+                columns,
+                rows,
+                others,
+            }).ok;
+
+            if (!fitsInPlace) {
+                const placed = findFirstFreeCell(others, columns, rows, w, h);
+                target.cellIndex = placed.cellIndex;
+                item.rows = placed.rows;
+            }
+            target.layout = homeLayout(w, h, target.cellIndex, columns);
+            return target;
+        });
+    },
+
+    /** Returns null (not found), { error: "out_of_bounds" | "occupied" }, or { module }. */
+    async moveModule(userId, moduleId, cellIndex) {
+        return mutate(userId, (item) => {
+            const target = item.modules.find((m) => m.id === moduleId);
+            if (!target) return null;
+
+            const { columns, rows } = item;
+            const { w = 1, h = 1 } = target.layout;
+            const check = canPlaceAt({
+                col: cellIndex % columns,
+                row: Math.floor(cellIndex / columns),
+                w,
+                h,
+                columns,
+                rows,
+                others: item.modules.filter((m) => m.id !== moduleId),
+            });
+            if (!check.ok) return { error: check.reason };
+
+            target.cellIndex = cellIndex;
+            target.layout = homeLayout(w, h, cellIndex, columns);
+            return { module: target };
+        });
     },
 
     async removeModule(userId, moduleId) {
-        // No cell bookkeeping needed here — a cell's "occupied" state is
-        // derived from which modules currently reference it (see
-        // findFirstFreeCell), so deleting the row alone is what makes the
-        // cell invisible/empty again.
-        const { changes } = await run(
-            `DELETE FROM dashboard_modules WHERE id = ? AND user_id = ?`,
-            [moduleId, userId],
-        );
-        return changes > 0;
+        return mutate(userId, (item) => {
+            const count = item.modules.length;
+            item.modules = item.modules.filter((m) => m.id !== moduleId);
+            return item.modules.length < count;
+        });
     },
 
-    /** Merges one key into a module's settings blob — matches the frontend's updateModuleSettings(id, key, value). */
-    async updateModuleSettings(userId, moduleId, key, value) {
-        const row = await get(`SELECT * FROM dashboard_modules WHERE id = ? AND user_id = ?`, [
-            moduleId,
-            userId,
-        ]);
-        if (!row) return null;
-
-        const settings = { ...JSON.parse(row.settings_json || "{}"), [key]: value };
-
-        await run(
-            `UPDATE dashboard_modules SET settings_json = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?`,
-            [JSON.stringify(settings), moduleId, userId],
-        );
-
-        const updated = await get(`SELECT * FROM dashboard_modules WHERE id = ? AND user_id = ?`, [
-            moduleId,
-            userId,
-        ]);
-        return parseModuleRow(updated);
+    /** Merges one key into a module's settings. */
+    async updateModuleSettings(userId, moduleId, settingKey, value) {
+        return mutate(userId, (item) => {
+            const target = item.modules.find((m) => m.id === moduleId);
+            if (!target) return null;
+            target.settings = { ...target.settings, [settingKey]: value };
+            return target;
+        });
     },
 };
 
