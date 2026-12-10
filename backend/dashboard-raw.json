@@ -1,0 +1,525 @@
+﻿{
+    "Item": {
+        "columns": {
+            "N": "11"
+        },
+        "version": {
+            "N": "249"
+        },
+        "padding": {
+            "N": "16"
+        },
+        "gap": {
+            "N": "16"
+        },
+        "rows": {
+            "N": "20"
+        },
+        "modules": {
+            "L": [
+                {
+                    "M": {
+                        "cellIndex": {
+                            "N": "113"
+                        },
+                        "id": {
+                            "S": "98203c06-d9e4-4052-8a04-23f3f9a29291"
+                        },
+                        "layout": {
+                            "M": {
+                                "h": {
+                                    "N": "3"
+                                },
+                                "hc": {
+                                    "N": "3"
+                                },
+                                "hr": {
+                                    "N": "10"
+                                },
+                                "w": {
+                                    "N": "3"
+                                }
+                            }
+                        },
+                        "settings": {
+                            "M": {
+                                "headerCollapsed": {
+                                    "BOOL": true
+                                },
+                                "location": {
+                                    "S": "11d0e920-a4c3-40f2-a782-3e5b92950d79"
+                                },
+                                "title": {
+                                    "S": "Weather"
+                                },
+                                "view": {
+                                    "S": "current"
+                                }
+                            }
+                        },
+                        "type": {
+                            "S": "weather"
+                        }
+                    }
+                },
+                {
+                    "M": {
+                        "cellIndex": {
+                            "N": "118"
+                        },
+                        "id": {
+                            "S": "52df13be-f129-439a-bc6b-1ad11b225fca"
+                        },
+                        "layout": {
+                            "M": {
+                                "h": {
+                                    "N": "10"
+                                },
+                                "hc": {
+                                    "N": "8"
+                                },
+                                "hr": {
+                                    "N": "10"
+                                },
+                                "w": {
+                                    "N": "3"
+                                }
+                            }
+                        },
+                        "settings": {
+                            "M": {
+                                "headerCollapsed": {
+                                    "BOOL": false
+                                },
+                                "title": {
+                                    "S": "Schedule"
+                                }
+                            }
+                        },
+                        "type": {
+                            "S": "schedule"
+                        }
+                    }
+                },
+                {
+                    "M": {
+                        "cellIndex": {
+                            "N": "116"
+                        },
+                        "id": {
+                            "S": "7dc244db-9460-45fc-99b4-3217b222a186"
+                        },
+                        "layout": {
+                            "M": {
+                                "h": {
+                                    "N": "10"
+                                },
+                                "hc": {
+                                    "N": "6"
+                                },
+                                "hr": {
+                                    "N": "10"
+                                },
+                                "w": {
+                                    "N": "2"
+                                }
+                            }
+                        },
+                        "settings": {
+                            "M": {}
+                        },
+                        "type": {
+                            "S": "todaySchedule"
+                        }
+                    }
+                },
+                {
+                    "M": {
+                        "cellIndex": {
+                            "N": "6"
+                        },
+                        "id": {
+                            "S": "1bd6efd0-f74b-429f-91b8-f3333ccfb295"
+                        },
+                        "layout": {
+                            "M": {
+                                "h": {
+                                    "N": "5"
+                                },
+                                "hc": {
+                                    "N": "6"
+                                },
+                                "hr": {
+                                    "N": "0"
+                                },
+                                "w": {
+                                    "N": "2"
+                                }
+                            }
+                        },
+                        "settings": {
+                            "M": {
+                                "headerCollapsed": {
+                                    "BOOL": true
+                                },
+                                "stopId": {
+                                    "S": "hisai"
+                                }
+                            }
+                        },
+                        "type": {
+                            "S": "transit"
+                        }
+                    }
+                },
+                {
+                    "M": {
+                        "cellIndex": {
+                            "N": "26"
+                        },
+                        "id": {
+                            "S": "655501ed-8321-442b-949a-712858c6c3d8"
+                        },
+                        "layout": {
+                            "M": {
+                                "h": {
+                                    "N": "8"
+                                },
+                                "hc": {
+                                    "N": "4"
+                                },
+                                "hr": {
+                                    "N": "2"
+                                },
+                                "w": {
+                                    "N": "2"
+                                }
+                            }
+                        },
+                        "settings": {
+                            "M": {
+                                "headerCollapsed": {
+                                    "BOOL": true
+                                },
+                                "orientation": {
+                                    "S": "vertical"
+                                },
+                                "stopId": {
+                                    "S": "hisai"
+                                },
+                                "timer": {
+                                    "S": "minutes"
+                                },
+                                "view": {
+                                    "S": "line"
+                                }
+                            }
+                        },
+                        "type": {
+                            "S": "transit"
+                        }
+                    }
+                },
+                {
+                    "M": {
+                        "cellIndex": {
+                            "N": "61"
+                        },
+                        "id": {
+                            "S": "4df6218b-f855-4f36-b879-4f94a662e0d1"
+                        },
+                        "layout": {
+                            "M": {
+                                "h": {
+                                    "N": "5"
+                                },
+                                "hc": {
+                                    "N": "6"
+                                },
+                                "hr": {
+                                    "N": "5"
+                                },
+                                "w": {
+                                    "N": "2"
+                                }
+                            }
+                        },
+                        "settings": {
+                            "M": {
+                                "directionId": {
+                                    "S": "kashikojima"
+                                },
+                                "headerCollapsed": {
+                                    "BOOL": true
+                                },
+                                "stopId": {
+                                    "S": "hisai"
+                                }
+                            }
+                        },
+                        "type": {
+                            "S": "transit"
+                        }
+                    }
+                },
+                {
+                    "M": {
+                        "cellIndex": {
+                            "N": "55"
+                        },
+                        "id": {
+                            "S": "04ab0e9a-4d44-4d11-9dd7-f34669ad27a7"
+                        },
+                        "layout": {
+                            "M": {
+                                "h": {
+                                    "N": "5"
+                                },
+                                "hc": {
+                                    "N": "0"
+                                },
+                                "hr": {
+                                    "N": "5"
+                                },
+                                "w": {
+                                    "N": "2"
+                                }
+                            }
+                        },
+                        "settings": {
+                            "M": {
+                                "directionId": {
+                                    "S": "toba-shingu"
+                                },
+                                "headerCollapsed": {
+                                    "BOOL": true
+                                },
+                                "stopId": {
+                                    "S": "takachaya"
+                                }
+                            }
+                        },
+                        "type": {
+                            "S": "transit"
+                        }
+                    }
+                },
+                {
+                    "M": {
+                        "cellIndex": {
+                            "N": "0"
+                        },
+                        "id": {
+                            "S": "8afa2dba-dabe-4243-a367-b6512851e326"
+                        },
+                        "layout": {
+                            "M": {
+                                "h": {
+                                    "N": "5"
+                                },
+                                "hc": {
+                                    "N": "0"
+                                },
+                                "hr": {
+                                    "N": "0"
+                                },
+                                "w": {
+                                    "N": "2"
+                                }
+                            }
+                        },
+                        "settings": {
+                            "M": {
+                                "headerCollapsed": {
+                                    "BOOL": true
+                                },
+                                "stopId": {
+                                    "S": "takachaya"
+                                },
+                                "view": {
+                                    "S": "board"
+                                }
+                            }
+                        },
+                        "type": {
+                            "S": "transit"
+                        }
+                    }
+                },
+                {
+                    "M": {
+                        "cellIndex": {
+                            "N": "24"
+                        },
+                        "id": {
+                            "S": "53d2dc5d-fa29-414c-9d2d-99b1dbf3cf13"
+                        },
+                        "layout": {
+                            "M": {
+                                "h": {
+                                    "N": "8"
+                                },
+                                "hc": {
+                                    "N": "2"
+                                },
+                                "hr": {
+                                    "N": "2"
+                                },
+                                "w": {
+                                    "N": "2"
+                                }
+                            }
+                        },
+                        "settings": {
+                            "M": {
+                                "headerCollapsed": {
+                                    "BOOL": true
+                                },
+                                "orientation": {
+                                    "S": "vertical"
+                                },
+                                "stopId": {
+                                    "S": "takachaya"
+                                },
+                                "timer": {
+                                    "S": "minutes"
+                                },
+                                "view": {
+                                    "S": "line"
+                                }
+                            }
+                        },
+                        "type": {
+                            "S": "transit"
+                        }
+                    }
+                },
+                {
+                    "M": {
+                        "cellIndex": {
+                            "N": "8"
+                        },
+                        "id": {
+                            "S": "8caa123e-a72f-4512-85a0-a29d670dd691"
+                        },
+                        "layout": {
+                            "M": {
+                                "h": {
+                                    "N": "10"
+                                },
+                                "hc": {
+                                    "N": "8"
+                                },
+                                "hr": {
+                                    "N": "0"
+                                },
+                                "w": {
+                                    "N": "3"
+                                }
+                            }
+                        },
+                        "settings": {
+                            "M": {
+                                "title": {
+                                    "S": "Announcements"
+                                }
+                            }
+                        },
+                        "type": {
+                            "S": "announcement"
+                        }
+                    }
+                },
+                {
+                    "M": {
+                        "cellIndex": {
+                            "N": "2"
+                        },
+                        "id": {
+                            "S": "00a5499b-2332-49fd-941a-3f941e543a52"
+                        },
+                        "layout": {
+                            "M": {
+                                "h": {
+                                    "N": "2"
+                                },
+                                "hc": {
+                                    "N": "2"
+                                },
+                                "hr": {
+                                    "N": "0"
+                                },
+                                "w": {
+                                    "N": "4"
+                                }
+                            }
+                        },
+                        "settings": {
+                            "M": {}
+                        },
+                        "type": {
+                            "S": "clock"
+                        }
+                    }
+                },
+                {
+                    "M": {
+                        "cellIndex": {
+                            "N": "146"
+                        },
+                        "id": {
+                            "S": "5509a636-0bd5-4172-8d91-4a972b8a4e5c"
+                        },
+                        "layout": {
+                            "M": {
+                                "h": {
+                                    "N": "7"
+                                },
+                                "hc": {
+                                    "N": "3"
+                                },
+                                "hr": {
+                                    "N": "13"
+                                },
+                                "w": {
+                                    "N": "3"
+                                }
+                            }
+                        },
+                        "settings": {
+                            "M": {
+                                "city": {
+                                    "S": "Tokyo"
+                                },
+                                "headerCollapsed": {
+                                    "BOOL": true
+                                },
+                                "location": {
+                                    "S": "11d0e920-a4c3-40f2-a782-3e5b92950d79"
+                                },
+                                "title": {
+                                    "S": "Weather"
+                                },
+                                "view": {
+                                    "S": "forecast"
+                                }
+                            }
+                        },
+                        "type": {
+                            "S": "weather"
+                        }
+                    }
+                }
+            ]
+        },
+        "pk": {
+            "S": "DASHBOARD#1"
+        },
+        "name": {
+            "S": "Main Dashboard"
+        },
+        "sk": {
+            "S": "#"
+        }
+    }
+}

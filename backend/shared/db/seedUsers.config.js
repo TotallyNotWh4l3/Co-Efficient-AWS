@@ -35,10 +35,24 @@
 // or change the passwords right after the first login.
 
 export default [
-    // Placeholder — edit or replace this entry.
-    { username: "admin", password: "admin", role: "admin" },
-
-    // Add more users below, for example:
-    // { username: "teacher01", password: "a-strong-password", role: "manager" },
-    // { username: "student01", password: "another-strong-one", role: "user" },
+    { username: "Iida", password: "Tsutech*101", role: "user" },
+    { username: "Kataoka", password: "Tsutech*102", role: "user" },
+    { username: "Shutou", password: "Tsutech*103", role: "user" },
+    { username: "Tatematsu", password: "Tsutech*104", role: "user" },
+    { username: "Miyazaki", password: "Tsutech*105", role: "user" },
+    { username: "Yanase", password: "Tsutech*106", role: "user" },
+    { username: "Yoshimura", password: "Tsutech*107", role: "user" },
+    { username: "Wakita", password: "Tsutech*108", role: "user" },
+    { username: "Okada", password: "Tsutech*201", role: "user" },
+    { username: "Kitagawa", password: "Tsutech*202", role: "user" },
+    { username: "Kengyouya", password: "Tsutech*203", role: "user" },
+    { username: "Gonzaga", password: "Tsutech*204", role: "user" },
+    { username: "Hayashi", password: "Tsutech*205", role: "user" },
+    { username: "Fukuoka", password: "Tsutech*206", role: "user" },
+    { username: "Murakami", password: "Tsutech*207", role: "user" },
+    { username: "Yamaoka", password: "Tsutech*208", role: "user" },
+    { username: "Miyamoto", password: "Instructor_Miyamoto", role: "manager" },
+    { username: "Obata", password: "Instructor_Obata", role: "manager" },
+    { username: "Sakurai", password: "Instructor_Sakurai", role: "manager" },
+    { username: "Kasajima", password: "Instructor_Kasajima", role: "manager" },
 ];

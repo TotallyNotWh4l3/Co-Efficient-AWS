@@ -1,0 +1,196 @@
+﻿{
+  "columns": 11,
+  "padding": 16,
+  "gap": 16,
+  "rows": 20,
+  "modules": [
+    {
+      "cellIndex": 113,
+      "id": "98203c06-d9e4-4052-8a04-23f3f9a29291",
+      "layout": {
+        "h": 3,
+        "hc": 3,
+        "hr": 10,
+        "w": 3
+      },
+      "settings": {
+        "headerCollapsed": true,
+        "location": "11d0e920-a4c3-40f2-a782-3e5b92950d79",
+        "title": "Weather",
+        "view": "current"
+      },
+      "type": "weather"
+    },
+    {
+      "cellIndex": 118,
+      "id": "52df13be-f129-439a-bc6b-1ad11b225fca",
+      "layout": {
+        "h": 10,
+        "hc": 8,
+        "hr": 10,
+        "w": 3
+      },
+      "settings": {
+        "headerCollapsed": false,
+        "title": "Schedule"
+      },
+      "type": "schedule"
+    },
+    {
+      "cellIndex": 116,
+      "id": "7dc244db-9460-45fc-99b4-3217b222a186",
+      "layout": {
+        "h": 10,
+        "hc": 6,
+        "hr": 10,
+        "w": 2
+      },
+      "settings": {},
+      "type": "todaySchedule"
+    },
+    {
+      "cellIndex": 6,
+      "id": "1bd6efd0-f74b-429f-91b8-f3333ccfb295",
+      "layout": {
+        "h": 5,
+        "hc": 6,
+        "hr": 0,
+        "w": 2
+      },
+      "settings": {
+        "headerCollapsed": true,
+        "stopId": "hisai"
+      },
+      "type": "transit"
+    },
+    {
+      "cellIndex": 26,
+      "id": "655501ed-8321-442b-949a-712858c6c3d8",
+      "layout": {
+        "h": 8,
+        "hc": 4,
+        "hr": 2,
+        "w": 2
+      },
+      "settings": {
+        "headerCollapsed": true,
+        "orientation": "vertical",
+        "stopId": "hisai",
+        "timer": "minutes",
+        "view": "line"
+      },
+      "type": "transit"
+    },
+    {
+      "cellIndex": 61,
+      "id": "4df6218b-f855-4f36-b879-4f94a662e0d1",
+      "layout": {
+        "h": 5,
+        "hc": 6,
+        "hr": 5,
+        "w": 2
+      },
+      "settings": {
+        "directionId": "kashikojima",
+        "headerCollapsed": true,
+        "stopId": "hisai"
+      },
+      "type": "transit"
+    },
+    {
+      "cellIndex": 55,
+      "id": "04ab0e9a-4d44-4d11-9dd7-f34669ad27a7",
+      "layout": {
+        "h": 5,
+        "hc": 0,
+        "hr": 5,
+        "w": 2
+      },
+      "settings": {
+        "directionId": "toba-shingu",
+        "headerCollapsed": true,
+        "stopId": "takachaya"
+      },
+      "type": "transit"
+    },
+    {
+      "cellIndex": 0,
+      "id": "8afa2dba-dabe-4243-a367-b6512851e326",
+      "layout": {
+        "h": 5,
+        "hc": 0,
+        "hr": 0,
+        "w": 2
+      },
+      "settings": {
+        "headerCollapsed": true,
+        "stopId": "takachaya",
+        "view": "board"
+      },
+      "type": "transit"
+    },
+    {
+      "cellIndex": 24,
+      "id": "53d2dc5d-fa29-414c-9d2d-99b1dbf3cf13",
+      "layout": {
+        "h": 8,
+        "hc": 2,
+        "hr": 2,
+        "w": 2
+      },
+      "settings": {
+        "headerCollapsed": true,
+        "orientation": "vertical",
+        "stopId": "takachaya",
+        "timer": "minutes",
+        "view": "line"
+      },
+      "type": "transit"
+    },
+    {
+      "cellIndex": 8,
+      "id": "8caa123e-a72f-4512-85a0-a29d670dd691",
+      "layout": {
+        "h": 10,
+        "hc": 8,
+        "hr": 0,
+        "w": 3
+      },
+      "settings": {
+        "title": "Announcements"
+      },
+      "type": "announcement"
+    },
+    {
+      "cellIndex": 2,
+      "id": "00a5499b-2332-49fd-941a-3f941e543a52",
+      "layout": {
+        "h": 2,
+        "hc": 2,
+        "hr": 0,
+        "w": 4
+      },
+      "settings": {},
+      "type": "clock"
+    },
+    {
+      "cellIndex": 146,
+      "id": "5509a636-0bd5-4172-8d91-4a972b8a4e5c",
+      "layout": {
+        "h": 7,
+        "hc": 3,
+        "hr": 13,
+        "w": 3
+      },
+      "settings": {
+        "city": "Tokyo",
+        "headerCollapsed": true,
+        "location": "11d0e920-a4c3-40f2-a782-3e5b92950d79",
+        "title": "Weather",
+        "view": "forecast"
+      },
+      "type": "weather"
+    }
+  ],
+  "name": "Main Dashboard"
+}
