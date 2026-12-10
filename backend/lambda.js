@@ -29,7 +29,7 @@ const allowedOrigins = (process.env.ALLOWED_ORIGINS || "")
     .map((origin) => origin.trim().replace(/\/$/, ""))
     .filter(Boolean);
 
-const app = express();
+export const app = express(); // exported for local.js
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 // maxAge lets browsers reuse the CORS preflight (Chrome caps it at 2 hours); without it every
 // poll can cost a second Lambda invocation. Leave Function URL CORS off.
