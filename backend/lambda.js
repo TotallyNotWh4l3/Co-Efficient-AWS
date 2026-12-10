@@ -15,6 +15,7 @@ import geocodingRoutes from "./modules/geocoding/geocodingRoutes.js";
 import scheduleRoutes from "./modules/schedule/scheduleRoutes.js";
 import announcementRoutes from "./modules/announcements/announcementRoutes.js";
 import weatherRoutes from "./modules/weather/weatherRoutes.js";
+import transitRoutes from "./modules/transit/transitRoutes.js";
 import eventsRoutes from "./sse/eventsRoutes.js";
 import { trackEvents } from "./sse/SSEController.js";
 import { runScheduledJobs } from "./jobs.js";
@@ -52,6 +53,7 @@ app.use("/api/geocoding", geocodingRoutes);
 app.use("/api/schedule", scheduleRoutes);
 app.use("/api/announcements", announcementRoutes);
 app.use("/api/weather", weatherRoutes);
+app.use("/api/transit", transitRoutes);
 app.use("/api/events", eventsRoutes);
 
 const api = serverless(app);

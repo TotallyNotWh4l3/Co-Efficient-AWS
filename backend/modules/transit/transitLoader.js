@@ -15,6 +15,15 @@ import { transitFileSchema } from "./transit.schema.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const TRANSIT_DATA_DIR = path.join(__dirname, "../../data/transit");
 
+// On Lambda the data folder isn't deployed; `npm run build:lambda` embeds the files in the
+// bundle instead (scripts/bundleTransit.js). Missing when running locally, which is fine:
+// the folder is read directly then, and edits are picked up without a rebuild.
+const bundled = await import("./transitData.generated.js")
+    .then((module) => module.default)
+    .catch(() => null);
+
+const useFilesystem = () => fs.existsSync(TRANSIT_DATA_DIR) || !bundled;
+
 let cache = { signature: null, stops: [], errors: [] };
 
 /** Zod の path (["stops", 0, "directions", 1, ...]) を「久居 › 名古屋方面 › ...」の形にする。 */
@@ -41,6 +50,7 @@ function describePath(raw, issuePath) {
 }
 
 function listFiles() {
+    if (!useFilesystem()) return Object.keys(bundled).sort();
     if (!fs.existsSync(TRANSIT_DATA_DIR)) return [];
     return fs
         .readdirSync(TRANSIT_DATA_DIR)
@@ -48,8 +58,16 @@ function listFiles() {
         .sort();
 }
 
+function readFileText(file) {
+    return useFilesystem()
+        ? fs.readFileSync(path.join(TRANSIT_DATA_DIR, file), "utf-8")
+        : bundled[file];
+}
+
 /** ファイル名+更新日時から変更検知用のシグネチャを作る。 */
 function computeSignature(files) {
+    // Bundled data can't change while the function is running.
+    if (!useFilesystem()) return `bundled:${files.join("|")}`;
     return files
         .map((f) => `${f}:${fs.statSync(path.join(TRANSIT_DATA_DIR, f)).mtimeMs}`)
         .join("|");
@@ -63,7 +81,7 @@ function loadAll(files) {
     for (const file of files) {
         let raw;
         try {
-            raw = JSON.parse(fs.readFileSync(path.join(TRANSIT_DATA_DIR, file), "utf-8"));
+            raw = JSON.parse(readFileText(file));
         } catch (err) {
             errors.push({ file, where: "(file)", message: `JSON として読み込めません: ${err.message}` });
             continue;
