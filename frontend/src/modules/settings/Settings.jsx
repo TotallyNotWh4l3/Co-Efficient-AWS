@@ -40,7 +40,8 @@ export default function Settings({ onClose, closing }) {
                 isAdmin={isAdmin}
             />
 
-            <SettingsContent currentPage={currentPage} />
+            {/* key: replay the entry animation and reset scroll on page change */}
+            <SettingsContent key={currentPage} currentPage={currentPage} />
         </div>
     );
 }

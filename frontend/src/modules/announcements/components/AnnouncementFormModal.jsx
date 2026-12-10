@@ -6,6 +6,8 @@
 // 概要: お知らせフォームモーダルコンポーネント
 // ===================================================
 
+import Checkbox from "../../../common/Checkbox/Checkbox";
+import AnimatedLayer from "../../../common/AnimatedLayer/AnimatedLayer";
 import { Megaphone, X, Pin } from "lucide-react";
 import { useLanguage } from "../../settings/useLanguage";
 import { CATEGORY_CONFIG } from "../../../shared/constants/modules/announcementConstants";
@@ -28,7 +30,7 @@ export default function AnnouncementFormModal({
     const f = t.form;
 
     return (
-        <div className="ann-overlay ann-overlay-form">
+        <AnimatedLayer className="ann-overlay ann-overlay-form">
             <div className="ann-overlay-header">
                 <span className="ann-overlay-title">
                     <Megaphone className="icon-sm" />
@@ -75,16 +77,18 @@ export default function AnnouncementFormModal({
                     <span className="ann-pin-hint">
                         {formCategories.includes("urgent") ? f.pinAutoHint : f.pinManualHint}
                     </span>
-                    <label className="ann-checkbox-label">
-                        <input
-                            type="checkbox"
-                            disabled={formCategories.includes("urgent")}
-                            checked={formCategories.includes("urgent") || formIsPinned}
-                            onChange={(e) => onPinnedChange(e.target.checked)}
-                        />
-                        <Pin className="icon-xs ann-pin-icon" />
-                        {f.pinBulletin}
-                    </label>
+                    <Checkbox
+                        className="ann-checkbox-label"
+                        label={
+                            <>
+                                <Pin className="icon-xs ann-pin-icon" />
+                                {f.pinBulletin}
+                            </>
+                        }
+                        disabled={formCategories.includes("urgent")}
+                        checked={formCategories.includes("urgent") || formIsPinned}
+                        onChange={(e) => onPinnedChange(e.target.checked)}
+                    />
                 </div>
 
                 <div className="ann-form-grow">
@@ -108,6 +112,6 @@ export default function AnnouncementFormModal({
                     </button>
                 </div>
             </form>
-        </div>
+        </AnimatedLayer>
     );
 }

@@ -22,6 +22,7 @@ import ScheduleTagManagerModal from "./components/ScheduleTagManagerModal";
 import ScheduleFooter from "./components/ScheduleFooter";
 import {
     formatDateStr,
+    getEventDays,
     getRelativeRollingDays,
     getRelativeWeekDays,
 } from "./utils/scheduleHelpers";
@@ -74,8 +75,10 @@ export default function ScheduleModule({ module }) {
     const eventsByDay = useMemo(() => {
         const map = {};
         for (const ev of events) {
-            if (!map[ev.eventDate]) map[ev.eventDate] = [];
-            map[ev.eventDate].push(ev);
+            for (const day of getEventDays(ev)) {
+                if (!map[day]) map[day] = [];
+                map[day].push(ev);
+            }
         }
         return map;
     }, [events]);
@@ -116,6 +119,8 @@ export default function ScheduleModule({ module }) {
                 description: "",
                 eventDate: dateStr,
                 eventTime: "09:00",
+                endDate: dateStr,
+                endTime: "10:00",
                 tags: [],
             },
         });
@@ -135,6 +140,8 @@ export default function ScheduleModule({ module }) {
                 description: selectedEvent.description || "",
                 eventDate: selectedEvent.eventDate,
                 eventTime: selectedEvent.eventTime,
+                endDate: selectedEvent.endDate || selectedEvent.eventDate,
+                endTime: selectedEvent.endTime || selectedEvent.eventTime,
                 tags: selectedEvent.tags || [],
             },
         });
@@ -259,6 +266,7 @@ export default function ScheduleModule({ module }) {
                     initialValues={formState.initialValues}
                     authorName={formState.authorName}
                     tags={tags}
+                    onCreateTag={isManagerOrAdmin ? upsertTag : undefined}
                     onClose={closeForm}
                     onSubmit={handleFormSubmit}
                     onDelete={formState.mode === "edit" ? handleFormDelete : undefined}

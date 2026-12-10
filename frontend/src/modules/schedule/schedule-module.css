@@ -1224,3 +1224,64 @@
 .sch-dow-sat {
     color: var(--color-saturday, #3b82f6);
 }
+
+/* ---------- Multi-day connected bars ---------- */
+.sch-span {
+    position: relative;
+    flex-shrink: 0;
+    height: calc(0.875 * var(--u));
+}
+.sch-span--event {
+    z-index: 1;
+    background: color-mix(in srgb, var(--span-color) 35%, var(--color-bg-elevated));
+    border-radius: calc(0.25 * var(--u));
+}
+/* Reach across the cell padding and grid line to meet the neighbouring day. */
+.sch-span--before {
+    margin-left: calc(-0.25 * var(--u) - var(--hairline));
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+}
+.sch-span--after {
+    margin-right: calc(-0.25 * var(--u) - var(--hairline));
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+/* The first segment sits on top so its title can run over the following days. */
+.sch-span--label {
+    z-index: 2;
+}
+.sch-span--event span {
+    position: absolute;
+    left: calc(0.25 * var(--u));
+    top: 0;
+    width: calc(var(--span-days) * 100% - 0.5 * var(--u));
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: calc(0.5312 * var(--u));
+    font-weight: 700;
+    line-height: calc(0.875 * var(--u));
+    color: var(--color-text);
+    pointer-events: none;
+}
+
+/* ---------- Create tag inside the event form ---------- */
+.sch-new-tag-btn,
+.sch-new-tag {
+    margin-top: calc(0.375 * var(--u));
+}
+.sch-new-tag-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(0.25 * var(--u));
+}
+.sch-new-tag {
+    display: flex;
+    align-items: center;
+    gap: calc(0.375 * var(--u));
+}
+.sch-new-tag .sch-input {
+    flex: 1;
+    min-width: 0;
+}

@@ -302,3 +302,22 @@
     text-transform: uppercase;
     letter-spacing: 0.03em;
 }
+/* Small visible handle so users know a sidebar is here. */
+.sidebar-edge::after {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: 50%;
+    width: 4px;
+    height: 48px;
+    transform: translateY(-50%);
+    border-radius: var(--radius-full);
+    background: var(--color-text-muted);
+    opacity: 0.55;
+    transition: opacity 150ms ease, height 150ms ease;
+}
+
+.sidebar-edge:hover::after {
+    height: 72px;
+    opacity: 1;
+}

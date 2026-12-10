@@ -26,19 +26,18 @@ export default function InterfaceSettings() {
 
     const T = useLanguage();
 
+    const { locations, locationOptions, deleteLocation } = useLocation();
+    const { themes } = useThemes();
+    const { openDialog } = useDialog();
+    const { user } = useAuth();
+
     if (loading) {
         return <div className="interface-settings">{T.settings.status.loading}</div>;
     }
 
     if (!settings) {
-        console.log(settings);
         return <div className="interface-settings">{T.settings.status.loadFailed}</div>;
     }
-
-    const { locations, locationOptions, deleteLocation } = useLocation();
-    const { themes } = useThemes();
-    const { openDialog } = useDialog();
-    const { user } = useAuth();
 
     const role = user?.role?.toLowerCase();
     // Same permission tier as Locations — managing the shared list (themes,
@@ -74,10 +73,11 @@ export default function InterfaceSettings() {
                     {T.settings.interface.language.description}
                 </Settings.Description>
 
-                <Settings.Select
+                <Settings.Segmented
+                    label={T.settings.interface.language.title}
                     value={settings.preferences.language}
                     options={LANGUAGE_OPTIONS}
-                    onChange={(event) => updatePreference("language", event.target.value)}
+                    onChange={(language) => updatePreference("language", language)}
                 />
             </Settings.Section>
 

@@ -10,28 +10,22 @@ import "./dashboard-settings.css";
 import { LayoutGrid } from "lucide-react";
 
 import { useDashboard } from "../../dashboard/useDashboard";
-import { useSettings } from "../useSettings";
 import { useLanguage } from "../useLanguage";
 
 import Settings from "../components/SettingsComponents";
 
-const MODULE_TYPES = ["weather", "schedule", "announcement"];
+const FIELDS = [
+    { key: "columns", min: 1, max: 12, unit: "" },
+    { key: "rows", min: 1, max: 16, unit: "" },
+    { key: "gap", min: 0, max: 48, unit: "px" },
+    { key: "padding", min: 0, max: 48, unit: "px" },
+];
 
 export default function DashboardSettings() {
     const { dashboard, updateLayout } = useDashboard();
-    const { settings, loading, updateModuleDefault } = useSettings();
 
     const T = useLanguage();
     const copy = T?.settings?.dashboard ?? {};
-    const modulesCopy = T?.settings?.modules ?? {};
-
-    if (loading) {
-        return <div className="dashboard-settings">{T.settings.status.loading}</div>;
-    }
-
-    if (!settings) {
-        return <div className="dashboard-settings">{T.settings.status.loadFailed}</div>;
-    }
 
     const layout = dashboard?.layout ?? { columns: 3, rows: 4, gap: 16, padding: 16 };
 
@@ -39,117 +33,45 @@ export default function DashboardSettings() {
         <div className="dashboard-settings">
             <Settings.Title Icon={LayoutGrid}>{copy.title}</Settings.Title>
 
-            <Settings.Description>
-                {copy.description}
-            </Settings.Description>
-
-            <Settings.Divider mod="thick" />
-
-            {/* =======================
-                GRID LAYOUT
-            ======================== */}
+            <Settings.Description>{copy.description}</Settings.Description>
 
             <Settings.Section>
                 <Settings.SectionTitle>{copy.layout?.title}</Settings.SectionTitle>
 
-                <Settings.Description>
-                    {copy.layout?.description}
-                </Settings.Description>
+                <Settings.Description>{copy.layout?.description}</Settings.Description>
 
-                <Settings.Row className="settings__row--stacked">
-                    <Settings.RowContent>
-                        <Settings.RowLabel>{copy.layout?.columns}</Settings.RowLabel>
-                        <Settings.RowDescription>{layout.columns}</Settings.RowDescription>
-                    </Settings.RowContent>
-                    <Settings.Slider
-                        min={1}
-                        max={12}
-                        value={layout.columns}
-                        onChange={(e) => updateLayout("columns", Number(e.target.value))}
-                    />
-                </Settings.Row>
+                {/* Miniature of the grid; gap and padding are scaled down. */}
+                <div
+                    className="dashboard-settings__preview"
+                    aria-hidden="true"
+                    style={{
+                        gridTemplateColumns: `repeat(${layout.columns}, 1fr)`,
+                        gridTemplateRows: `repeat(${layout.rows}, 1fr)`,
+                        gap: layout.gap / 4,
+                        padding: layout.padding / 4,
+                    }}
+                >
+                    {Array.from({ length: layout.columns * layout.rows }, (_, i) => (
+                        <span key={i} />
+                    ))}
+                </div>
 
-                <Settings.Row className="settings__row--stacked">
-                    <Settings.RowContent>
-                        <Settings.RowLabel>{copy.layout?.rows}</Settings.RowLabel>
-                        <Settings.RowDescription>{layout.rows}</Settings.RowDescription>
-                    </Settings.RowContent>
-                    <Settings.Slider
-                        min={1}
-                        max={16}
-                        value={layout.rows}
-                        onChange={(e) => updateLayout("rows", Number(e.target.value))}
-                    />
-                </Settings.Row>
-
-                <Settings.Row className="settings__row--stacked">
-                    <Settings.RowContent>
-                        <Settings.RowLabel>{copy.layout?.gap}</Settings.RowLabel>
-                        <Settings.RowDescription>{layout.gap}px</Settings.RowDescription>
-                    </Settings.RowContent>
-                    <Settings.Slider
-                        min={0}
-                        max={48}
-                        value={layout.gap}
-                        onChange={(e) => updateLayout("gap", Number(e.target.value))}
-                    />
-                </Settings.Row>
-
-                <Settings.Row className="settings__row--stacked">
-                    <Settings.RowContent>
-                        <Settings.RowLabel>{copy.layout?.padding}</Settings.RowLabel>
-                        <Settings.RowDescription>{layout.padding}px</Settings.RowDescription>
-                    </Settings.RowContent>
-                    <Settings.Slider
-                        min={0}
-                        max={48}
-                        value={layout.padding}
-                        onChange={(e) => updateLayout("padding", Number(e.target.value))}
-                    />
-                </Settings.Row>
-            </Settings.Section>
-
-            <Settings.Divider />
-
-            {/* =======================
-                PER-MODULE DEFAULTS
-            ======================== */}
-
-            <Settings.Section>
-                <Settings.SectionTitle>
-                    {copy.moduleDefaults?.title}
-                </Settings.SectionTitle>
-
-                <Settings.Description>
-                    {copy.moduleDefaults?.description}
-                </Settings.Description>
-
-                {MODULE_TYPES.map((type) => {
-                    const defaults = settings.moduleDefaults?.[type] ?? {};
-                    const label = modulesCopy?.[type]?.title ?? type;
-
-                    return (
-                        <div key={type} className="dashboard-settings__module-block">
-                            <Settings.RowLabel className="dashboard-settings__module-name">
-                                {label}
-                            </Settings.RowLabel>
-
-                            {Object.entries(defaults).map(([key, value]) => (
-                                <Settings.Row key={key}>
-                                    <Settings.RowContent>
-                                        <Settings.RowLabel>{key}</Settings.RowLabel>
-                                    </Settings.RowContent>
-                                    <Settings.TextInput
-                                        value={value ?? ""}
-                                        onChange={(e) =>
-                                            updateModuleDefault(type, key, e.target.value)
-                                        }
-                                    />
-                                </Settings.Row>
-                            ))}
-                        </div>
-                    );
-                })}
+                {FIELDS.map(({ key, min, max, unit }) => (
+                    <Settings.Row key={key}>
+                        <span className="dashboard-settings__name">{copy.layout?.[key]}</span>
+                        <Settings.Slider
+                            min={min}
+                            max={max}
+                            value={layout[key]}
+                            aria-label={copy.layout?.[key]}
+                            onChange={(e) => updateLayout(key, Number(e.target.value))}
+                        />
+                        <output className="dashboard-settings__value">
+                            {layout[key]}
+                            {unit}
+                        </output>
+                    </Settings.Row>
+                ))}
             </Settings.Section>
         </div>
     );

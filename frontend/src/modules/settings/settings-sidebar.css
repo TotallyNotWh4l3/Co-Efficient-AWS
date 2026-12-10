@@ -1,88 +1,64 @@
 .settings-sidebar {
-    width: 5rem;
-    background: var(--color-bg);
-    border-right: 1px solid var(--color-border);
-    flex-shrink: 0;
-    padding-top: 1rem;
     display: flex;
     flex-direction: column;
-    justify-content: left;
-    align-items: center;
+    flex-shrink: 0;
+    width: 13rem;
+    padding: 1.25rem 0.75rem;
+    background: var(--color-bg);
+    border-right: 1px solid var(--color-border);
+}
+
+.settings-sidebar__heading {
+    margin: 0 0.75rem 1rem;
+    font-size: 1.125rem;
 }
 
 .settings-sidebar__navigation {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
-}
-
-.settings__close-button {
-    position: absolute;
-    top: 1rem;
-    right: 1rem;
-
-    width: 3rem;
-    height: 3rem;
-
-    border: none;
-    border-radius: 999px;
-
-    background: transparent;
-    color: var(--color-text-secondary);
-
-    cursor: pointer;
-    transition: 150ms;
-}
-
-.settings__close-button:hover {
-    background: var(--color-element-hover);
-    color: var(--color-text);
-}
-
-.settings__close-button:active {
-    background: var(--color-element-active);
+    gap: 0.25rem;
 }
 
 .settings-sidebar__button {
-    position: relative;
-
     display: flex;
-    width: 3rem;
-    height: 3rem;
-
-    border-radius: 0.5rem;
-
-    justify-content: center;
     align-items: center;
-
+    gap: 0.75rem;
+    padding: 0.625rem 0.75rem;
+    border: none;
+    border-radius: 0.625rem;
+    background: transparent;
     color: var(--color-text-secondary);
-    background: var(--color-element);
-    border: 2px solid var(--color-border);
-
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: left;
     cursor: pointer;
     transition: 150ms;
 }
 
 .settings-sidebar__button:hover {
     background: var(--color-element-hover);
-    color: var(--color-accent-hover);
-    border-color: var(--color-border-hover);
+    color: var(--color-text);
 }
 
-.settings-sidebar__button:active {
-    background: var(--color-element-active);
-}
-
-.settings-sidebar__button--active {
-    background: var(--color-element-selected);
-    color: var(--color-accent-hover);
-    border-color: var(--color-border-active);
-}
-
+.settings-sidebar__button--active,
 .settings-sidebar__button--active:hover {
-    background: var(--color-element-active);
+    background: var(--color-element-selected);
+    color: var(--color-text-accent);
 }
 
 .settings-sidebar__icon {
     flex-shrink: 0;
+}
+
+/* Icons only on narrow screens. */
+@media (max-width: 720px) {
+    .settings-sidebar {
+        width: auto;
+        padding: 1rem 0.5rem;
+    }
+
+    .settings-sidebar__heading,
+    .settings-sidebar__label {
+        display: none;
+    }
 }

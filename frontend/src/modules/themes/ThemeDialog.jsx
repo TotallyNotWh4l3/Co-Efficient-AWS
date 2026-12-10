@@ -6,6 +6,7 @@
 //       Normal(ベースカラーから自動生成) / Advanced(全色を個別編集) の2モード
 // ===================================================
 
+import Checkbox from "../../common/Checkbox/Checkbox";
 import "./theme-dialog.css";
 
 import { useState } from "react";
@@ -317,15 +318,13 @@ export default function ThemeDialog({
                     ) : (
                         <>
                             <div className="theme-dialog__advanced-bar">
-                                <label className="theme-dialog__check">
-                                    <input
-                                        type="checkbox"
-                                        checked={autoShade}
-                                        onChange={(e) => setAutoShade(e.target.checked)}
-                                        disabled={isLocked}
-                                    />
-                                    <span>{t.dialog.advanced.autoShade}</span>
-                                </label>
+                                <Checkbox
+                                    className="theme-dialog__check"
+                                    label={t.dialog.advanced.autoShade}
+                                    checked={autoShade}
+                                    onChange={(e) => setAutoShade(e.target.checked)}
+                                    disabled={isLocked}
+                                />
                                 <button
                                     type="button"
                                     className="theme-dialog__ghost-btn"

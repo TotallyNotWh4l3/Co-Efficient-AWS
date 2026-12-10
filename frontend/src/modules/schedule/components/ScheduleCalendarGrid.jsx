@@ -14,6 +14,9 @@ import {
     formatDateStr,
     hasConflict,
     getEventColor,
+    getEventDays,
+    isMultiDay,
+    getRowLanes,
 } from "../utils/scheduleHelpers";
 
 /** Sunday red, Saturday blue (weekday labels). */
@@ -59,6 +62,21 @@ export default function ScheduleCalendarGrid({
             ? `${t.weekOf} ${monthsLong[anchorDate.getMonth()].slice(0, 3)} ${anchorDate.getDate()}, ${anchorDate.getFullYear()}`
             : `${monthsLong[anchorDate.getMonth()]} ${anchorDate.getFullYear()}`;
 
+    // Multi-day events get a fixed lane per week row so their bars line up.
+    const rowLanes = [];
+    if (!isWeekHorizontal) {
+        for (let i = 0; i < days.length; i += 7) {
+            rowLanes.push(getRowLanes(days.slice(i, i + 7).map(formatDateStr), eventsByDay));
+        }
+    }
+
+    // Horizontal week rows can't be joined sideways, so they show "(2/3)" instead.
+    const titleFor = (ev, dayStr) => {
+        if (!isWeekHorizontal || !isMultiDay(ev)) return ev.title;
+        const span = getEventDays(ev);
+        return `${ev.title} (${span.indexOf(dayStr) + 1}/${span.length})`;
+    };
+
     // weekdaysShort is always the fixed Sun-Sat header row; daysOverride
     // (relative view) still walks actual dates but the header stays static.
     const weekdayLabels = daysOverride
@@ -103,7 +121,13 @@ export default function ScheduleCalendarGrid({
                         daysOverride ||
                         day.getMonth() === anchorDate.getMonth();
                     const dayEvents = eventsByDay[dayStr] || [];
-                    const conflict = hasConflict(dayEvents);
+                    const conflict = hasConflict(dayEvents.filter((ev) => ev.eventDate === dayStr));
+                    // Multi-day events are drawn as bars, the rest as before.
+                    const cellEvents = isWeekHorizontal
+                        ? dayEvents
+                        : dayEvents.filter((ev) => !isMultiDay(ev));
+                    const lanes = isWeekHorizontal ? [] : rowLanes[Math.floor(idx / 7)];
+                    const column = idx % 7;
                     const holidayName = getHoliday(dayStr);
 
                     // Horizontal week: one event fills the whole row with full
@@ -154,6 +178,36 @@ export default function ScheduleCalendarGrid({
                                 )}
                             </div>
 
+                            {lanes.map((lane, laneIndex) => {
+                                const segment = lane.find(
+                                    (s) => column >= s.from && column <= s.to,
+                                );
+                                if (!segment) {
+                                    return <div key={laneIndex} className="sch-span" />;
+                                }
+                                const { ev, from, to } = segment;
+                                const color = getEventColor(ev, tagsById);
+                                const before = ev.eventDate < dayStr;
+                                const after = ev.endDate > dayStr;
+                                return (
+                                    <div
+                                        key={laneIndex}
+                                        className={`sch-span sch-span--event${
+                                            before ? " sch-span--before" : ""
+                                        }${after ? " sch-span--after" : ""}${
+                                            column === from ? " sch-span--label" : ""
+                                        }`}
+                                        style={{
+                                            "--span-color": color ?? "var(--color-accent)",
+                                            "--span-days": to - from + 1,
+                                        }}
+                                        title={`${ev.title} (${ev.eventDate} – ${ev.endDate})`}
+                                    >
+                                        {column === from && <span>{ev.title}</span>}
+                                    </div>
+                                );
+                            })}
+
                             {layout === "week" ? (
                                 <div
                                     className={`sch-day-events-week${
@@ -162,7 +216,7 @@ export default function ScheduleCalendarGrid({
                                         isCompact ? " sch-day-events-week-horizontal--multi" : ""
                                     }`}
                                 >
-                                    {dayEvents.map((ev) => {
+                                    {cellEvents.map((ev) => {
                                         const color = getEventColor(ev, tagsById);
                                         if (isCompact) {
                                             return (
@@ -188,7 +242,7 @@ export default function ScheduleCalendarGrid({
                                                         {ev.eventTime}
                                                     </span>
                                                     <span className="sch-event-line-title">
-                                                        {ev.title}
+                                                        {titleFor(ev, dayStr)}
                                                     </span>
                                                     {ev.subtitle && (
                                                         <span className="sch-event-line-subtitle">
@@ -222,7 +276,7 @@ export default function ScheduleCalendarGrid({
                                                             {ev.eventTime}
                                                         </span>
                                                     )}
-                                                    {ev.title}
+                                                    {titleFor(ev, dayStr)}
                                                 </span>
                                                 {ev.subtitle && (
                                                     <span className="sch-event-line-subtitle">
@@ -238,13 +292,13 @@ export default function ScheduleCalendarGrid({
                                         );
                                     })}
                                 </div>
-                            ) : dayEvents.length === 1 ? (
+                            ) : cellEvents.length === 1 ? (
                                 // A single event fits comfortably on the cell,
                                 // so show its content directly instead of a
                                 // dot the user would have to open the day list
                                 // to make sense of.
                                 (() => {
-                                    const ev = dayEvents[0];
+                                    const ev = cellEvents[0];
                                     const color = getEventColor(ev, tagsById);
                                     return (
                                         <div
@@ -266,7 +320,7 @@ export default function ScheduleCalendarGrid({
                                 })()
                             ) : (
                                 <div className="sch-day-events">
-                                    {dayEvents.slice(0, 6).map((ev) => {
+                                    {cellEvents.slice(0, 6).map((ev) => {
                                         const color = getEventColor(ev, tagsById);
                                         return (
                                             <span

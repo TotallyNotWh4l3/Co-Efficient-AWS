@@ -99,6 +99,23 @@ function Switch({ checked, className = "", ...props }) {
     );
 }
 
+function Segmented({ options, value, onChange, label }) {
+    return (
+        <div className="settings__segmented" role="group" aria-label={label}>
+            {options.map((option) => (
+                <button
+                    key={option.id}
+                    type="button"
+                    aria-pressed={option.id === value}
+                    onClick={() => onChange(option.id)}
+                >
+                    {option.label}
+                </button>
+            ))}
+        </div>
+    );
+}
+
 function Slider({ min = 0, max = 100, value, className = "", ...props }) {
     return (
         <input
@@ -133,6 +150,7 @@ const Settings = {
     Select,
     Switch,
     Slider,
+    Segmented,
     TextInput,
 };
 

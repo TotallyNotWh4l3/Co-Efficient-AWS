@@ -6,6 +6,15 @@
 // ===================================================
 
 export default {
+    picker: {
+        prevMonth: "Previous month",
+        nextMonth: "Next month",
+        openCalendar: "Open calendar",
+        chooseDate: "Choose a date",
+        today: "Today",
+        clear: "Clear",
+        done: "Done",
+    },
     dateNames: {
         monthsLong: [
             "January",
@@ -1017,8 +1026,10 @@ export default {
                 titlePlaceholder: "e.g., Team standup",
                 subtitleField: "Subtitle",
                 subtitlePlaceholder: "Optional short subtitle",
-                dateField: "Date *",
-                timeField: "Time *",
+                startField: "Start *",
+                endField: "End *",
+                createTag: "Create Tag",
+                endBeforeStart: "End must not be before start.",
                 tagsField: "Tags",
                 tagPriorityHint: "First tag determines the event's color.",
                 descriptionField: "Description",

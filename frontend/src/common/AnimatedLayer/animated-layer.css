@@ -1,0 +1,55 @@
+.sch-overlay,
+.picker__panel {
+    animation: layer-in 160ms ease-out;
+}
+
+.sch-overlay-panel,
+.ann-overlay > * {
+    animation: layer-rise 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Doubled class so these win over each layer's own entry animation. */
+.is-leaving.is-leaving {
+    pointer-events: none;
+    animation: layer-out 160ms ease-in forwards;
+}
+
+.is-leaving.is-leaving * {
+    animation: none;
+}
+
+@keyframes layer-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes layer-rise {
+    from {
+        opacity: 0;
+        translate: 0 12px;
+        scale: 0.96;
+    }
+}
+
+@keyframes layer-out {
+    to {
+        opacity: 0;
+        scale: 0.98;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sch-overlay,
+    .sch-overlay-panel,
+    .ann-overlay,
+    .ann-overlay > *,
+    .picker__panel,
+    .is-leaving.is-leaving {
+        animation: none;
+    }
+
+    .is-leaving.is-leaving {
+        opacity: 0;
+    }
+}

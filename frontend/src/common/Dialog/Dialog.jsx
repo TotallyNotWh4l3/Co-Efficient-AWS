@@ -5,20 +5,21 @@
 // 概要: ダイアログ コンポーネント
 // ===================================================
 
+import AnimatedLayer from "../AnimatedLayer/AnimatedLayer";
 import "./dialog.css";
 
 export default function Dialog({ children, onClose, zIndex = 1100, className = "" }) {
     return (
         <>
-            <div className="dialog__overlay" style={{ zIndex }} onClick={onClose} />
+            <AnimatedLayer className="dialog__overlay" style={{ zIndex }} onClick={onClose} />
 
-            <div
+            <AnimatedLayer
                 className={`dialog${className ? ` ${className}` : ""}`}
                 style={{ zIndex: zIndex + 1 }}
                 onClick={(e) => e.stopPropagation()}
             >
                 {children}
-            </div>
+            </AnimatedLayer>
         </>
     );
 }

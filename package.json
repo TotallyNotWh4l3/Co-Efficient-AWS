@@ -5,7 +5,7 @@
     "scripts": {
         "dev:backend": "cd backend && npm run local",
         "dev:frontend": "cd frontend && npm run dev",
-        "dev": "concurrently -n \"BACKEND,FRONTEND\" -c \"cyan,magenta\" \"npm run dev:backend\" \"npm run dev:frontend\"",
+        "dev": "concurrently -n \"B,F\" -c \"cyan,magenta\" \"npm run dev:backend\" \"npm run dev:frontend\"",
         "electron": "electron .",
         "build:frontend": "cd frontend && npm run build",
         "package": "npm run build:frontend && electron-builder"

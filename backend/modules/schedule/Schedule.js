@@ -58,7 +58,7 @@ const Schedule = {
     },
 
     async listToday(todayIso) {
-        return byDate("begins_with(gsi1sk, :day)", { ":day": `${todayIso}#` });
+        return Schedule.listInRange(todayIso, todayIso);
     },
 
     async listUpcoming(todayIso, limit = null) {
@@ -68,8 +68,11 @@ const Schedule = {
 
     /** Range query for Relative view's rolling window. Both ends inclusive. */
     async listInRange(startIso, endIso) {
+        // Multi-day events can start before the window, so query by start date up to
+        // endIso, then drop the ones that finished before startIso.
         // "~" sorts after "#", so every time on endIso is included.
-        return byDate("gsi1sk BETWEEN :a AND :b", { ":a": startIso, ":b": `${endIso}~` });
+        const events = await byDate("gsi1sk <= :b", { ":b": `${endIso}~` });
+        return events.filter((e) => (e.endDate || e.eventDate) >= startIso);
     },
 
     /**
@@ -96,7 +99,9 @@ const Schedule = {
         return toEvent(result.Item);
     },
 
-    async create({ title, subtitle, description, eventDate, eventTime, tags, author }) {
+    async create(input) {
+        const { title, subtitle, description, eventDate, eventTime, tags, author } = input;
+        const { endDate, endTime } = input;
         const counter = await db.send(
             new UpdateCommand({
                 TableName: TABLE,
@@ -116,6 +121,8 @@ const Schedule = {
             description: description || null,
             eventDate,
             eventTime,
+            endDate: endDate || eventDate,
+            endTime: endTime || eventTime,
             tags: tags || [],
             authorId: author.id,
             author: author.name,
@@ -146,6 +153,8 @@ const Schedule = {
             description: changes.description ?? before.description,
             eventDate: changes.eventDate || before.eventDate, // "" would break the index key
             eventTime: changes.eventTime || before.eventTime,
+            endDate: changes.endDate || before.endDate || changes.eventDate || before.eventDate,
+            endTime: changes.endTime || before.endTime || changes.eventTime || before.eventTime,
             tags: changes.tags ?? before.tags,
             isEdited: true,
             updatedAt: new Date().toISOString(),

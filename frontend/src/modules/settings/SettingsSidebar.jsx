@@ -16,6 +16,8 @@ export default function SettingsSidebar({ currentPage, onPageChange, isAdmin }) 
 
     return (
         <aside className="settings-sidebar">
+            <h2 className="settings-sidebar__heading">{lang.sidebar.settings}</h2>
+
             <nav className="settings-sidebar__navigation">
                 {visiblePages.map((page) => {
                     const Icon = page.icon;
@@ -32,7 +34,10 @@ export default function SettingsSidebar({ currentPage, onPageChange, isAdmin }) 
                             title={lang.settings.sidebar[page.id]}
                             onClick={() => onPageChange(page.id)}
                         >
-                            <Icon className="settings-sidebar__icon" size={22} />
+                            <Icon className="settings-sidebar__icon" size={18} />
+                            <span className="settings-sidebar__label">
+                                {lang.settings.sidebar[page.id]}
+                            </span>
                         </button>
                     );
                 })}

@@ -5,10 +5,11 @@
 // 概要: スケジュール日付リストモーダル コンポーネント
 // ===================================================
 
+import AnimatedLayer from "../../../common/AnimatedLayer/AnimatedLayer";
 import { X, Plus, ChevronRight } from "lucide-react";
 import { useLanguage } from "../../settings/useLanguage";
 import useHolidayName from "../utils/useHolidayName";
-import { formatDisplayDate, getEventColor } from "../utils/scheduleHelpers";
+import { formatDisplayDate, formatTimeRange, getEventColor } from "../utils/scheduleHelpers";
 
 export default function ScheduleDayListModal({
     dateStr,
@@ -25,7 +26,7 @@ export default function ScheduleDayListModal({
     const sorted = [...events].sort((a, b) => a.eventTime.localeCompare(b.eventTime));
 
     return (
-        <div className="sch-overlay" onClick={onClose}>
+        <AnimatedLayer className="sch-overlay" onClick={onClose}>
             <div className="sch-overlay-panel" onClick={(e) => e.stopPropagation()}>
                 <div className="sch-overlay-header">
                     <span className="sch-overlay-title">
@@ -55,7 +56,7 @@ export default function ScheduleDayListModal({
                                             style={{ background: color }}
                                         />
                                     )}
-                                    <span className="sch-daylist-time">{ev.eventTime}</span>
+                                    <span className="sch-daylist-time">{formatTimeRange(ev)}</span>
                                     <span className="sch-daylist-title-group">
                                         <span className="sch-daylist-title">{ev.title}</span>
                                         {ev.subtitle && (
@@ -78,6 +79,6 @@ export default function ScheduleDayListModal({
                     </button>
                 </div>
             </div>
-        </div>
+        </AnimatedLayer>
     );
 }

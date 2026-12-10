@@ -1,19 +1,33 @@
-.dashboard-settings__module-block {
-    margin-top: 1.5rem;
-    padding: 1rem;
+.dashboard-settings__preview {
+    display: grid;
+    aspect-ratio: 16 / 9;
+    width: 100%;
+    max-width: 22rem;
+    align-self: center;
+    background: var(--color-bg);
     border: 1px solid var(--color-border);
     border-radius: 0.75rem;
-    background: var(--color-overlay-light);
 }
 
-.dashboard-settings__module-block:first-of-type {
-    margin-top: 1rem;
+.dashboard-settings__preview span {
+    min-width: 0;
+    min-height: 0;
+    background: var(--color-accent-muted);
+    border-radius: 0.2rem;
 }
 
-.dashboard-settings__module-name {
-    display: block;
-    margin-bottom: 0.75rem;
-    font-size: 0.95rem;
-    text-transform: capitalize;
-    color: var(--color-text-accent);
+.dashboard-settings__name {
+    width: 6rem;
+    flex-shrink: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.dashboard-settings__value {
+    width: 3.5rem;
+    flex-shrink: 0;
+    text-align: right;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-secondary);
 }

@@ -35,6 +35,7 @@
 // or change the passwords right after the first login.
 
 export default [
+    { username: "admin", password: "adminpassword", role: "admin" },
     { username: "Iida", password: "Tsutech*101", role: "user" },
     { username: "Kataoka", password: "Tsutech*102", role: "user" },
     { username: "Shutou", password: "Tsutech*103", role: "user" },

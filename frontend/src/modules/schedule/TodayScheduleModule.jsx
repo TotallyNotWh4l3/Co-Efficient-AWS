@@ -16,7 +16,12 @@ import { useAuth } from "../auth/useAuth";
 import { useLanguage } from "../settings/useLanguage";
 import ScheduleDetailModal from "./components/ScheduleDetailModal";
 import ScheduleEventFormModal from "./components/ScheduleEventFormModal";
-import { formatDateStr, formatDisplayDate, getEventColor } from "./utils/scheduleHelpers";
+import {
+    formatDateStr,
+    formatDisplayDate,
+    getEventColor,
+    getEventDays,
+} from "./utils/scheduleHelpers";
 import {
     getServerNow,
     startServerClockSync,
@@ -137,7 +142,11 @@ function DaySection({
                                 ev={ev}
                                 color={getEventColor(ev, tagsById)}
                                 size={isToday ? "large" : "small"}
-                                isPast={isToday && ev.eventTime < nowHHMM}
+                                isPast={
+                                    isToday &&
+                                    (ev.endDate || ev.eventDate) <= dateStr &&
+                                    (ev.endTime || ev.eventTime) < nowHHMM
+                                }
                                 isNext={ev.id === nextId}
                                 onSelect={onSelect}
                             />
@@ -174,7 +183,8 @@ export default function TodayScheduleModule({ module }) {
         live: true,
     });
 
-    const { tags } = useScheduleTags();
+    const { tags, upsertTag } = useScheduleTags();
+    const canCreateTag = ["admin", "manager"].includes(user?.role?.toLowerCase());
     const tagsById = useMemo(() => Object.fromEntries(tags.map((tag) => [tag.id, tag])), [tags]);
 
     // The live hook pushes every created/updated event regardless of scope,
@@ -182,8 +192,8 @@ export default function TodayScheduleModule({ module }) {
     const { todayEvents, tomorrowEvents } = useMemo(() => {
         const byTime = (a, b) => a.eventTime.localeCompare(b.eventTime);
         return {
-            todayEvents: events.filter((e) => e.eventDate === todayStr).sort(byTime),
-            tomorrowEvents: events.filter((e) => e.eventDate === tomorrowStr).sort(byTime),
+            todayEvents: events.filter((e) => getEventDays(e).includes(todayStr)).sort(byTime),
+            tomorrowEvents: events.filter((e) => getEventDays(e).includes(tomorrowStr)).sort(byTime),
         };
     }, [events, todayStr, tomorrowStr]);
 
@@ -206,6 +216,8 @@ export default function TodayScheduleModule({ module }) {
                 description: selectedEvent.description || "",
                 eventDate: selectedEvent.eventDate,
                 eventTime: selectedEvent.eventTime,
+                endDate: selectedEvent.endDate || selectedEvent.eventDate,
+                endTime: selectedEvent.endTime || selectedEvent.eventTime,
                 tags: selectedEvent.tags || [],
             },
         });
@@ -319,6 +331,7 @@ export default function TodayScheduleModule({ module }) {
                     initialValues={formState.initialValues}
                     authorName={formState.authorName}
                     tags={tags}
+                    onCreateTag={canCreateTag ? upsertTag : undefined}
                     onClose={closeForm}
                     onSubmit={handleFormSubmit}
                     onDelete={handleFormDelete}

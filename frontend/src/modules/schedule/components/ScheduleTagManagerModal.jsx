@@ -5,6 +5,7 @@
 // 概要: スケジュールタグマネージャーモーダル コンポーネント
 // ===================================================
 
+import AnimatedLayer from "../../../common/AnimatedLayer/AnimatedLayer";
 import { useState } from "react";
 import { X, Trash2 } from "lucide-react";
 import { useLanguage } from "../../settings/useLanguage";
@@ -30,7 +31,7 @@ export default function ScheduleTagManagerModal({ tags, onClose, onUpsert, onRem
     };
 
     return (
-        <div className="sch-overlay" onClick={onClose}>
+        <AnimatedLayer className="sch-overlay" onClick={onClose}>
             <div className="sch-overlay-panel" onClick={(e) => e.stopPropagation()}>
                 <div className="sch-overlay-header">
                     <span className="sch-overlay-title">{t.title}</span>
@@ -79,6 +80,6 @@ export default function ScheduleTagManagerModal({ tags, onClose, onUpsert, onRem
                     )}
                 </div>
             </div>
-        </div>
+        </AnimatedLayer>
     );
 }

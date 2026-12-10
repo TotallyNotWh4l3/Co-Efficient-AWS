@@ -6,6 +6,15 @@
 // ===================================================
 
 export default {
+    picker: {
+        prevMonth: "前の月",
+        nextMonth: "次の月",
+        openCalendar: "カレンダーを開く",
+        chooseDate: "日付を選択",
+        today: "今日",
+        clear: "クリア",
+        done: "完了",
+    },
     dateNames: {
         dateFormat: "{year}年{month}{day}日 {weekday}",
         monthsLong: [
@@ -1152,8 +1161,10 @@ export default {
                 titlePlaceholder: "例：チームの打ち合わせ",
                 subtitleField: "サブタイトル",
                 subtitlePlaceholder: "任意",
-                dateField: "日付 *",
-                timeField: "時間 *",
+                startField: "開始 *",
+                endField: "終了 *",
+                createTag: "タグを作成",
+                endBeforeStart: "終了は開始より後にしてください。",
                 tagsField: "タグ",
                 tagPriorityHint: "最初のタグの色が予定に反映されます。",
                 descriptionField: "詳細",

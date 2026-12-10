@@ -112,3 +112,47 @@ export function getRelativeWeekDays(daysBefore = 0) {
     }
     return days;
 }
+/** Every 'YYYY-MM-DD' the event covers (capped at a year). Old events have no endDate. */
+export function getEventDays(event) {
+    const [y, m, d] = event.eventDate.split("-").map(Number);
+    const days = [event.eventDate];
+    for (let i = 1; i < 366; i++) {
+        const day = formatDateStr(new Date(y, m - 1, d + i));
+        if (!event.endDate || day > event.endDate) break;
+        days.push(day);
+    }
+    return days;
+}
+
+/** "09:00–10:00", or just the start when there is no separate end. */
+export function formatTimeRange({ eventDate, eventTime, endDate, endTime }) {
+    if (!endTime) return eventTime;
+    if (endDate && endDate !== eventDate) return `${eventTime}–${endDate.slice(5)} ${endTime}`;
+    return endTime === eventTime ? eventTime : `${eventTime}–${endTime}`;
+}
+
+export const isMultiDay = (event) => Boolean(event.endDate && event.endDate > event.eventDate);
+
+/** Packs one row's multi-day events into lanes: [[{ ev, from, to }]], from/to = column index. */
+export function getRowLanes(dayStrs, eventsByDay) {
+    const segments = new Map();
+    dayStrs.forEach((day, column) => {
+        for (const ev of eventsByDay[day] || []) {
+            if (!isMultiDay(ev)) continue;
+            const segment = segments.get(ev.id);
+            if (segment) segment.to = column;
+            else segments.set(ev.id, { ev, from: column, to: column });
+        }
+    });
+
+    const lanes = [];
+    const sorted = [...segments.values()].sort(
+        (a, b) => a.from - b.from || a.ev.eventDate.localeCompare(b.ev.eventDate),
+    );
+    for (const segment of sorted) {
+        const lane = lanes.find((items) => items[items.length - 1].to < segment.from);
+        if (lane) lane.push(segment);
+        else lanes.push([segment]);
+    }
+    return lanes;
+}

@@ -5,6 +5,7 @@
 //       値は表示単位で入力し、保存時に SI 系へ戻す。
 // ===================================================
 
+import Checkbox from "../../../common/Checkbox/Checkbox";
 import { X, Plus, Trash2 } from "lucide-react";
 
 import { ALERT_METRICS } from "../utils/alerts";
@@ -50,8 +51,7 @@ export default function AlertPanel({ rules, setRules, units, T, onClose }) {
                 <ul className="wxp-rules">
                     {rules.map((rule) => (
                         <li key={rule.id} className={rule.on ? "" : "is-off"}>
-                            <input
-                                type="checkbox"
+                            <Checkbox
                                 checked={rule.on}
                                 onChange={(e) => patch(rule.id, { on: e.target.checked })}
                                 aria-label={T.enabled}

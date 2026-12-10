@@ -3,11 +3,11 @@
     top: 50%;
     left: 50%;
     display: flex;
-    width: min(1100px, 85vw);
-    height: min(760px, 80vh);
+    width: min(1040px, 92vw);
+    height: min(740px, 88vh);
     background: var(--color-bg-elevated);
     border: 1px solid var(--color-border);
-    border-radius: 1.5rem;
+    border-radius: 1.25rem;
     overflow: hidden;
     box-shadow:
         0 24px 64px rgba(0, 0, 0, 0.45),
@@ -64,14 +64,23 @@
 
 .settings__close-button {
     position: absolute;
-    top: 1rem;
-    right: 1rem;
+    top: 0.75rem;
+    right: 0.75rem;
+    z-index: 2;
     display: flex;
     justify-content: center;
     align-items: center;
-    width: 2.5rem;
-    height: 2.5rem;
+    width: 2.25rem;
+    height: 2.25rem;
     border: none;
     border-radius: 50%;
+    background: var(--color-element);
+    color: var(--color-text-secondary);
     cursor: pointer;
+    transition: 150ms;
+}
+
+.settings__close-button:hover {
+    background: var(--color-element-hover);
+    color: var(--color-text);
 }

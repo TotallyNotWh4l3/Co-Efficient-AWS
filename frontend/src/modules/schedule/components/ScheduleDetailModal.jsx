@@ -5,9 +5,10 @@
 // 概要: スケジュール詳細モーダル コンポーネント
 // ===================================================
 
+import AnimatedLayer from "../../../common/AnimatedLayer/AnimatedLayer";
 import { X, Clock, User, Pencil, Trash2 } from "lucide-react";
 import { useLanguage } from "../../settings/useLanguage";
-import { canModify } from "../utils/scheduleHelpers";
+import { canModify, formatTimeRange } from "../utils/scheduleHelpers";
 
 export default function ScheduleDetailModal({
     event,
@@ -23,7 +24,7 @@ export default function ScheduleDetailModal({
     const editable = canModify(currentUser, event);
 
     return (
-        <div className="sch-overlay" onClick={onClose}>
+        <AnimatedLayer className="sch-overlay" onClick={onClose}>
             <div className="sch-overlay-panel" onClick={(e) => e.stopPropagation()}>
                 <div className="sch-overlay-header">
                     <span className="sch-overlay-title">{t.title}</span>
@@ -63,7 +64,7 @@ export default function ScheduleDetailModal({
 
                     <div className="sch-detail-meta">
                         <span>
-                            <Clock className="icon-xxs" /> {event.eventDate} at {event.eventTime}
+                            <Clock className="icon-xxs" /> {event.eventDate} {formatTimeRange(event)}
                         </span>
                         <span>
                             <User className="icon-xxs" /> {event.author}
@@ -94,6 +95,6 @@ export default function ScheduleDetailModal({
                     )}
                 </div>
             </div>
-        </div>
+        </AnimatedLayer>
     );
 }

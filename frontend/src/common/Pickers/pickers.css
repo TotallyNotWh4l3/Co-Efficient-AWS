@@ -1,0 +1,88 @@
+.picker {
+    position: relative;
+}
+.picker__trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(0.5 * var(--u));
+    width: 100%;
+    padding: calc(0.375 * var(--u)) calc(0.625 * var(--u));
+    border: var(--hairline) solid var(--color-border);
+    border-radius: calc(0.5 * var(--u));
+    background: var(--color-input-bg);
+    color: var(--color-text);
+    font-size: calc(0.6875 * var(--u));
+    cursor: pointer;
+}
+.picker__panel {
+    position: absolute;
+    top: calc(100% + calc(0.25 * var(--u)));
+    left: 0;
+    z-index: var(--z-popover);
+    width: max-content;
+    padding: calc(0.5 * var(--u));
+    border: var(--hairline) solid var(--color-accent-border);
+    border-radius: calc(0.625 * var(--u));
+    background: var(--color-bg-elevated);
+    box-shadow: var(--shadow-lg);
+    font-size: calc(0.625 * var(--u));
+    color: var(--color-text);
+}
+.picker__nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: calc(0.375 * var(--u));
+    font-weight: 700;
+}
+.picker__nav button,
+.picker__option {
+    border: none;
+    border-radius: calc(0.375 * var(--u));
+    background: none;
+    color: inherit;
+    font-size: inherit;
+    cursor: pointer;
+}
+.picker__grid {
+    display: grid;
+    grid-template-columns: repeat(7, calc(1.75 * var(--u)));
+    grid-auto-rows: calc(1.5 * var(--u));
+    text-align: center;
+    align-items: center;
+}
+.picker__weekday,
+.picker__option.is-outside {
+    color: var(--color-text-muted);
+}
+.picker__columns {
+    display: flex;
+    gap: calc(0.25 * var(--u));
+}
+.picker__column {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: calc(3 * var(--u));
+    max-height: calc(10 * var(--u));
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border) transparent;
+}
+.picker__column .picker__option {
+    flex-shrink: 0;
+    padding: calc(0.25 * var(--u));
+}
+.picker__option:hover:not(:disabled) {
+    background: var(--color-element-hover);
+}
+.picker__option.is-selected {
+    background: var(--color-element-selected);
+    color: var(--color-text-accent);
+    font-weight: 700;
+}
+.picker__option:disabled {
+    opacity: 0.3;
+    cursor: default;
+}

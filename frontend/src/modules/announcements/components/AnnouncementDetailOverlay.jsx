@@ -6,6 +6,7 @@
 // 概要: お知らせ詳細オーバーレイ コンポーネント
 // ===================================================
 
+import AnimatedLayer from "../../../common/AnimatedLayer/AnimatedLayer";
 import { X, Pin, User, Calendar } from "lucide-react";
 import { useLanguage } from "../../settings/useLanguage";
 import {
@@ -20,7 +21,7 @@ export default function AnnouncementDetailOverlay({ item, isJapanese, onClose })
     if (!item) return null;
 
     return (
-        <div className="ann-overlay">
+        <AnimatedLayer className="ann-overlay">
             <div className="ann-overlay-header">
                 <div className="ann-tag-row">
                     {(item.categories || ["general"]).map((cat) => {
@@ -73,6 +74,6 @@ export default function AnnouncementDetailOverlay({ item, isJapanese, onClose })
                     {t.detail.closeReader}
                 </button>
             </div>
-        </div>
+        </AnimatedLayer>
     );
 }

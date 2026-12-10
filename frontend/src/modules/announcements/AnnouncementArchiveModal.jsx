@@ -6,6 +6,7 @@
 // 概要: アーカイブされたお知らせモーダルコンポーネント
 // ===================================================
 
+import AnimatedLayer from "../../common/AnimatedLayer/AnimatedLayer";
 import React, { useEffect, useState } from "react";
 import { Archive, RotateCcw, X } from "lucide-react";
 import announcementService from "./announcementService";
@@ -41,7 +42,7 @@ export default function AnnouncementArchiveModal({
     };
 
     return (
-        <div className="ann-overlay">
+        <AnimatedLayer className="ann-overlay">
             <div className="ann-overlay-header">
                 <span className="ann-overlay-title">
                     <Archive className="icon-sm" />
@@ -98,6 +99,6 @@ export default function AnnouncementArchiveModal({
                     );
                 })}
             </div>
-        </div>
+        </AnimatedLayer>
     );
 }

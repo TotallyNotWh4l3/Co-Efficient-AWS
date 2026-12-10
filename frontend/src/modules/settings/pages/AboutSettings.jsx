@@ -22,9 +22,8 @@ const TECH_STACK = [
     { name: "React", role: "frontend" },
     { name: "Express", role: "backend" },
     { name: "Node.js", role: "runtime" },
-    { name: "libSQL / SQLite", role: "database" },
-    { name: "Vercel", role: "hosting" },
-    { name: "Turso", role: "database hosting" },
+    { name: "DynamoDB", role: "database" },
+    { name: "AWS Lambda", role: "hosting" },
 ];
 
 export default function AboutSettings() {

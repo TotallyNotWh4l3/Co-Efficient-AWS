@@ -51,6 +51,7 @@ export default function AnnouncementItem({
                     <Icon className="icon-sm" />
                 </div>
                 <div className="ann-item-body">
+                    <div className="ann-item-heading">
                     <h4 className="ann-item-title">
                         {title}
                         {item.isEdited && <span className="ann-flag">[{t.item.edited}]</span>}
@@ -61,6 +62,7 @@ export default function AnnouncementItem({
                                 {t.categories[cat]}
                             </span>
                         ))}
+                    </div>
                     </div>
                     <p className="ann-item-desc">{desc}</p>
                 </div>

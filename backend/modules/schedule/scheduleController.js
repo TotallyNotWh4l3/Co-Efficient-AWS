@@ -19,6 +19,10 @@ const canModify = (actor, event) => {
 };
 const isManagerOrAdmin = (user) => (ROLE_RANK[user?.role?.toLowerCase()] ?? 0) >= ROLE_RANK.manager;
 
+const endsBeforeStart = ({ eventDate, eventTime, endDate, endTime }) =>
+    `${endDate || eventDate}T${endTime || eventTime}` < `${eventDate}T${eventTime}`;
+const END_ERROR = "End must not be before start.";
+
 function todayIso() {
     return new Date().toISOString().slice(0, 10);
 }
@@ -79,10 +83,15 @@ const scheduleController = {
 
     async create(req, res) {
         const { title, subtitle, description, eventDate, eventTime, tags } = req.body;
+        const { endDate, endTime } = req.body;
         if (!title?.trim() || !eventDate || !eventTime) {
             return res
                 .status(400)
                 .json({ message: "Title, event date, and event time are required." });
+        }
+
+        if (endsBeforeStart(req.body)) {
+            return res.status(400).json({ message: END_ERROR });
         }
 
         try {
@@ -92,6 +101,8 @@ const scheduleController = {
                 description,
                 eventDate,
                 eventTime,
+                endDate,
+                endTime,
                 tags,
                 author: { id: req.user.id, name: req.user.username, role: req.user.role },
             });
@@ -113,6 +124,14 @@ const scheduleController = {
                 return res
                     .status(403)
                     .json({ message: "You don't have permission to edit this event." });
+            }
+
+            const merged = { ...existing };
+            for (const field of ["eventDate", "eventTime", "endDate", "endTime"]) {
+                if (req.body[field]) merged[field] = req.body[field];
+            }
+            if (endsBeforeStart(merged)) {
+                return res.status(400).json({ message: END_ERROR });
             }
 
             const updated = await Schedule.update(req.params.id, req.body);

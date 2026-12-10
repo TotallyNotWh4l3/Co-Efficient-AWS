@@ -27,6 +27,11 @@
     min-width: 0;
     height: 100%;
 
+    /* Own stacking context: z-indexes used by modules and their overlays
+       stay inside the content area, below the sidebar and settings. */
+    position: relative;
+    z-index: var(--z-dashboard);
+
     display: flex;
     flex-direction: column;
     overflow: hidden;

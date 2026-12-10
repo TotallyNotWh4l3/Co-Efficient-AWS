@@ -5,10 +5,13 @@
 // 概要: スケジュールイベントフォームモーダル コンポーネント
 // ===================================================
 
+import AnimatedLayer from "../../../common/AnimatedLayer/AnimatedLayer";
 import { useState } from "react";
-import { X, Trash2, Clock } from "lucide-react";
+import { X, Trash2, Clock, Plus } from "lucide-react";
 import { useLanguage } from "../../settings/useLanguage";
 import ScheduleTagPicker from "./ScheduleTagPicker";
+import DateField from "../../../common/DatePicker/DateField";
+import TimePicker from "../../../common/Pickers/TimePicker";
 
 export default function ScheduleEventFormModal({
     mode,
@@ -18,12 +21,39 @@ export default function ScheduleEventFormModal({
     onClose,
     onSubmit,
     onDelete,
+    onCreateTag,
 }) {
     const lang = useLanguage();
     const t = lang.modules.schedule.form;
 
     const [form, setForm] = useState(initialValues);
     const [submitting, setSubmitting] = useState(false);
+    const [newTag, setNewTag] = useState(null); // { name, color } while creating
+
+    const createTag = async () => {
+        const name = newTag.name.trim();
+        if (!name) return;
+        try {
+            const tag = await onCreateTag(name, newTag.color);
+            setForm((f) => (f.tags.includes(tag.id) ? f : { ...f, tags: [...f.tags, tag.id] }));
+            setNewTag(null);
+        } catch (err) {
+            console.error("[ScheduleEventFormModal] Tag create failed:", err);
+        }
+    };
+
+    const isEndValid = `${form.endDate}T${form.endTime}` >= `${form.eventDate}T${form.eventTime}`;
+
+    // Moving the start moves the end along if it would fall before it.
+    const setStart = (changes) =>
+        setForm((f) => {
+            const next = { ...f, ...changes };
+            if (`${next.endDate}T${next.endTime}` < `${next.eventDate}T${next.eventTime}`) {
+                next.endDate = next.eventDate;
+                next.endTime = next.eventTime;
+            }
+            return next;
+        });
 
     const toggleTag = (tagId) => {
         setForm((f) => {
@@ -34,7 +64,7 @@ export default function ScheduleEventFormModal({
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!form.title.trim() || !form.eventDate || !form.eventTime) return;
+        if (!form.title.trim() || !isEndValid) return;
         setSubmitting(true);
         try {
             await onSubmit(form);
@@ -54,7 +84,7 @@ export default function ScheduleEventFormModal({
     };
 
     return (
-        <div className="sch-overlay" onClick={onClose}>
+        <AnimatedLayer className="sch-overlay" onClick={onClose}>
             <div className="sch-overlay-panel" onClick={(e) => e.stopPropagation()}>
                 <div className="sch-overlay-header">
                     <span className="sch-overlay-title">
@@ -89,27 +119,36 @@ export default function ScheduleEventFormModal({
                         />
                     </div>
 
-                    <div className="sch-form-row">
-                        <div>
-                            <label className="sch-label">{t.dateField}</label>
-                            <input
-                                className="sch-input"
-                                type="date"
-                                required
+                    <div>
+                        <label className="sch-label">{t.startField}</label>
+                        <div className="sch-form-row">
+                            <DateField
                                 value={form.eventDate}
-                                onChange={(e) => setForm({ ...form, eventDate: e.target.value })}
+                                onChange={(eventDate) => setStart({ eventDate })}
                             />
-                        </div>
-                        <div>
-                            <label className="sch-label">{t.timeField}</label>
-                            <input
-                                className="sch-input"
-                                type="time"
-                                required
+                            <TimePicker
+                                label={t.startField}
                                 value={form.eventTime}
-                                onChange={(e) => setForm({ ...form, eventTime: e.target.value })}
+                                onChange={(eventTime) => setStart({ eventTime })}
                             />
                         </div>
+                    </div>
+
+                    <div>
+                        <label className="sch-label">{t.endField}</label>
+                        <div className="sch-form-row">
+                            <DateField
+                                value={form.endDate}
+                                min={form.eventDate}
+                                onChange={(endDate) => setForm({ ...form, endDate })}
+                            />
+                            <TimePicker
+                                label={t.endField}
+                                value={form.endTime}
+                                onChange={(endTime) => setForm({ ...form, endTime })}
+                            />
+                        </div>
+                        {!isEndValid && <p className="sch-error-text">{t.endBeforeStart}</p>}
                     </div>
 
                     <div>
@@ -119,6 +158,49 @@ export default function ScheduleEventFormModal({
                             selectedTags={form.tags}
                             onToggle={toggleTag}
                         />
+                        {onCreateTag && !newTag && (
+                            <button
+                                type="button"
+                                className="sch-btn-secondary sch-new-tag-btn"
+                                onClick={() => setNewTag({ name: "", color: "#3b82f6" })}
+                            >
+                                <Plus className="icon-xs" />
+                                <span>{t.createTag}</span>
+                            </button>
+                        )}
+                        {newTag && (
+                            <div className="sch-new-tag">
+                                <input
+                                    className="sch-input"
+                                    autoFocus
+                                    value={newTag.name}
+                                    placeholder={lang.modules.schedule.tagManager.namePlaceholder}
+                                    onChange={(e) => setNewTag({ ...newTag, name: e.target.value })}
+                                    onKeyDown={(e) => {
+                                        if (e.key !== "Enter") return;
+                                        e.preventDefault(); // don't submit the event
+                                        createTag();
+                                    }}
+                                />
+                                <input
+                                    type="color"
+                                    className="sch-color-input"
+                                    value={newTag.color}
+                                    onChange={(e) => setNewTag({ ...newTag, color: e.target.value })}
+                                />
+                                <button type="button" className="sch-btn-primary" onClick={createTag}>
+                                    {lang.modules.schedule.tagManager.add}
+                                </button>
+                                <button
+                                    type="button"
+                                    className="sch-icon-btn"
+                                    aria-label={t.cancel}
+                                    onClick={() => setNewTag(null)}
+                                >
+                                    <X className="icon-xs" />
+                                </button>
+                            </div>
+                        )}
                         {form.tags.length > 0 && (
                             <p className="sch-tag-priority-hint">{t.tagPriorityHint}</p>
                         )}
@@ -159,13 +241,13 @@ export default function ScheduleEventFormModal({
                             <button type="button" className="sch-btn-secondary" onClick={onClose}>
                                 {t.cancel}
                             </button>
-                            <button type="submit" className="sch-btn-primary" disabled={submitting}>
+                            <button type="submit" className="sch-btn-primary" disabled={submitting || !isEndValid}>
                                 {mode === "edit" ? t.saveChanges : t.addEvent}
                             </button>
                         </div>
                     </div>
                 </form>
             </div>
-        </div>
+        </AnimatedLayer>
     );
 }

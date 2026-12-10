@@ -1,0 +1,91 @@
+/* The ported picker expects another project's tokens; map them onto ours and the module unit. */
+.date-picker {
+    --color-primary: var(--color-accent);
+    --color-primary-soft: var(--color-accent-muted);
+    --color-focus: var(--color-border-focus);
+    --color-surface-alt: var(--color-element-hover);
+    --color-border-strong: var(--color-border);
+    --color-text-inverse: var(--color-text);
+    --color-text-muted: var(--color-text-secondary);
+    --color-disabled-bg: var(--color-surface);
+    --color-danger: var(--color-error);
+    --color-danger-soft: var(--color-element-selected);
+    --border-width: var(--hairline);
+    --space-1: calc(0.25 * var(--u));
+    --space-2: calc(0.375 * var(--u));
+    --space-3: calc(0.5 * var(--u));
+    --space-7: calc(2 * var(--u));
+    --font-size-xs: calc(0.5625 * var(--u));
+    --font-size-sm: calc(0.6875 * var(--u));
+    --font-weight-medium: 600;
+    --font-weight-bold: 700;
+    --radius-sm: calc(0.375 * var(--u));
+    --radius-md: calc(0.625 * var(--u));
+    --shadow-md: var(--shadow-lg);
+    --z-dropdown: var(--z-popover);
+    --transition-fast: 120ms ease;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+
+.date-picker .form-control {
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--font-size-sm);
+    color: var(--color-text);
+    background: var(--color-input-bg);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-sm);
+}
+
+.date-picker .popover {
+    background: var(--color-bg-elevated);
+    color: var(--color-text);
+}
+
+.date-picker {
+    position: relative;
+    min-width: 0;
+}
+
+.date-picker__input {
+    padding-right: var(--space-7);
+}
+
+.date-picker__toggle {
+    position: absolute;
+    top: 50%;
+    right: var(--space-2);
+    display: inline-flex;
+    padding: var(--space-1);
+    color: var(--color-text-muted);
+    background: none;
+    border: 0;
+    border-radius: var(--radius-sm);
+    transform: translateY(-50%);
+    cursor: pointer;
+}
+
+.date-picker__toggle:hover:not(:disabled) {
+    color: var(--color-text);
+    background: var(--color-surface-alt);
+}
+
+.date-picker__toggle:focus-visible {
+    outline: 2px solid var(--color-focus);
+}
+
+.date-picker__toggle:disabled {
+    color: var(--color-disabled-text);
+    cursor: not-allowed;
+}
+
+/* Floats over the page (fixed), so it never pushes content or grows a dialog body.
+   top / left are set by useAnchoredPosition. */
+.date-picker .date-picker__popover {
+    position: fixed;
+}
+
+.date-picker .date-picker__popover[data-placement='top'] {
+    transform-origin: bottom;
+}
