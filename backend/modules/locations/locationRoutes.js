@@ -9,11 +9,13 @@
 import express from "express";
 import locationsController from "./locationsController.js";
 import authenticate from "../../shared/middleware/authMiddleware.js";
+import { locationLimiter } from "../../shared/middleware/rateLimiters.js";
 
 const router = express.Router();
 
 
 router.use(authenticate);
+router.use(locationLimiter);
 
 router.get("/", locationsController.getAll);
 router.post("/", locationsController.create);

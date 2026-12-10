@@ -13,8 +13,8 @@ const geocodingController = {
     // GET /api/geocoding/search?q=Tokyo
     async search(req, res) {
         const query = req.query.q?.trim();
-        if (!query) {
-            return res.status(400).json({ message: "Query parameter 'q' is required." });
+        if (!query || query.length > 100) {
+            return res.status(400).json({ message: "Query parameter 'q' is required (max 100)." });
         }
 
         try {

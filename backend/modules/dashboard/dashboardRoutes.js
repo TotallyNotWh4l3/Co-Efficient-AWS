@@ -8,10 +8,12 @@
 import express from "express";
 import dashboardController from "./dashboardController.js";
 import authenticate from "../../shared/middleware/authMiddleware.js";
+import { dashboardLimiter } from "../../shared/middleware/rateLimiters.js";
 
 const router = express.Router();
 
 router.use(authenticate);
+router.use(dashboardLimiter);
 
 router.get("/", dashboardController.getState);
 router.patch("/layout", dashboardController.updateLayout);

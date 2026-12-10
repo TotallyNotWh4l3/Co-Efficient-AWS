@@ -8,6 +8,7 @@
 
 import Location from "../locations/Location.js";
 import UserSettings from "../settings/UserSettings.js";
+import { MAX_LOCATIONS, isValidLocation } from "../locations/locationRules.js";
 import { getWeather } from "./weatherService.js";
 
 export async function getWeatherController(req, res) {
@@ -32,7 +33,15 @@ export async function getWeatherController(req, res) {
                     (loc) => loc.id === requestedLocationId,
                 );
 
-                if (settingsLocation) {
+                // Settings are user-writable, so this path needs the same rules as
+                // POST /api/locations, or any account could add unlimited locations.
+                const maySync =
+                    settingsLocation &&
+                    ["manager", "admin"].includes(req.user.role?.toLowerCase()) &&
+                    isValidLocation(settingsLocation) &&
+                    (await Location.findAll()).length < MAX_LOCATIONS;
+
+                if (maySync) {
                     console.log(
                         "[Weather] Syncing location from settings into locations table:",
                         settingsLocation,

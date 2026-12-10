@@ -9,11 +9,13 @@
 import express from "express";
 import scheduleController from "./scheduleController.js";
 import authenticate from "../../shared/middleware/authMiddleware.js";
+import { scheduleLimiter } from "../../shared/middleware/rateLimiters.js";
 
 const router = express.Router();
 
 
 router.use(authenticate);
+router.use(scheduleLimiter);
 
 router.get("/today", scheduleController.getToday);
 router.get("/upcoming", scheduleController.getUpcoming);

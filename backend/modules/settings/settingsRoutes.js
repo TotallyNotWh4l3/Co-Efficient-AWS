@@ -10,11 +10,12 @@ import express from "express";
 
 import authMiddleware from "../../shared/middleware/authMiddleware.js";
 import SettingsController from "./settingsController.js";
+import { settingsLimiter } from "../../shared/middleware/rateLimiters.js";
 
 const router = express.Router();
 
 router.get("/", authMiddleware, SettingsController.getSettings);
 
-router.put("/", authMiddleware, SettingsController.updateSettings);
+router.put("/", authMiddleware, settingsLimiter, SettingsController.updateSettings);
 
 export default router;

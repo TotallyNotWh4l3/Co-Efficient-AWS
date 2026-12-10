@@ -9,11 +9,13 @@
 import express from "express";
 import themesController from "./themesController.js";
 import authenticate from "../../shared/middleware/authMiddleware.js";
+import { themeLimiter } from "../../shared/middleware/rateLimiters.js";
 
 const router = express.Router();
 
 
 router.use(authenticate);
+router.use(themeLimiter);
 
 router.get("/", themesController.getAll);
 router.post("/", themesController.create);

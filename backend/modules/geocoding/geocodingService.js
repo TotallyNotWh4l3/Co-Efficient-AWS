@@ -12,11 +12,18 @@ const NOMINATIM_REVERSE_URL = "https://nominatim.openstreetmap.org/reverse";
 // application — requests without one are liable to be blocked.
 const NOMINATIM_USER_AGENT = "CoEfficient-Dashboard/1.0 (internal tool)";
 
+// Repeat searches are answered from memory instead of calling Open-Meteo again.
+const SEARCH_CACHE_SIZE = 200;
+const searchCache = new Map();
+
 /**
  * @param {string} query - place name to search for, e.g. "Tokyo"
  * @returns {Promise<Array<{name: string, latitude: number, longitude: number, country: string, timezone: string}>>}
  */
 export async function forwardGeocode(query) {
+    const cacheKey = query.toLowerCase();
+    if (searchCache.has(cacheKey)) return searchCache.get(cacheKey);
+
     const url = `${OPEN_METEO_GEOCODING_URL}?name=${encodeURIComponent(query)}&count=5&language=en&format=json`;
 
     const response = await fetch(url);
@@ -27,13 +34,17 @@ export async function forwardGeocode(query) {
     const data = await response.json();
     const results = Array.isArray(data.results) ? data.results : [];
 
-    return results.map((r) => ({
+    const places = results.map((r) => ({
         name: r.admin1 ? `${r.name}, ${r.admin1}, ${r.country}` : `${r.name}, ${r.country}`,
         latitude: r.latitude,
         longitude: r.longitude,
         country: r.country,
         timezone: r.timezone,
     }));
+
+    if (searchCache.size >= SEARCH_CACHE_SIZE) searchCache.delete(searchCache.keys().next().value);
+    searchCache.set(cacheKey, places);
+    return places;
 }
 
 /**

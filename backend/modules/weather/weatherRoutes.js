@@ -9,9 +9,10 @@ import express from "express";
 
 import { getWeatherController } from "./weatherController.js";
 import authMiddleware from "../../shared/middleware/authMiddleware.js";
+import { weatherLimiter } from "../../shared/middleware/rateLimiters.js";
 
 const router = express.Router();
 
-router.get("/", authMiddleware, getWeatherController);
+router.get("/", authMiddleware, weatherLimiter, getWeatherController);
 
 export default router;

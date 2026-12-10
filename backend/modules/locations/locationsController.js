@@ -9,6 +9,7 @@
 // backend/controllers/locationsController.js
 import crypto from "node:crypto";
 import Location from "./Location.js";
+import { MAX_LOCATIONS, isValidLocation } from "./locationRules.js";
 import { broadcast } from "../../sse/SSEController.js";
 
 const isManagerOrAbove = (user) => ["manager", "admin"].includes(user.role?.toLowerCase());
@@ -34,7 +35,17 @@ const locationsController = {
             return res.status(400).json({ message: "Name, latitude, and longitude are required." });
         }
 
+        if (!isValidLocation(req.body)) {
+            return res.status(400).json({ message: "Invalid name or coordinates." });
+        }
+
         try {
+            if ((await Location.findAll()).length >= MAX_LOCATIONS) {
+                return res
+                    .status(409)
+                    .json({ message: `Location limit reached (${MAX_LOCATIONS}).` });
+            }
+
             const id = crypto.randomUUID();
             await Location.create({
                 id,
@@ -63,6 +74,10 @@ const locationsController = {
     async update(req, res) {
         if (!isManagerOrAbove(req.user)) {
             return res.status(403).json({ message: "Only managers or admins can edit locations." });
+        }
+
+        if (!isValidLocation(req.body, { partial: true })) {
+            return res.status(400).json({ message: "Invalid name or coordinates." });
         }
 
         try {
