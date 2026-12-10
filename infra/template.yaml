@@ -123,6 +123,7 @@ Resources:
       Targets:
         - Id: api
           Arn: !GetAtt Api.Arn
+          Input: '{"jobs": ["announcement-archive"]}'
 
   JobsSchedulePermission:
     Type: AWS::Lambda::Permission
@@ -131,6 +132,27 @@ Resources:
       Action: lambda:InvokeFunction
       Principal: events.amazonaws.com
       SourceArn: !GetAtt JobsSchedule.Arn
+
+  # Weather: Open-Meteo publishes new data every 15 minutes. Check just after each slot, then
+  # twice more in case it was late. Runs that find the cache current cost one tiny read.
+  # (EventBridge cron minutes are UTC; quarter-hour slots are the same in every timezone.)
+  WeatherSchedule:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: cron(1,2,3,16,17,18,31,32,33,46,47,48 * * * ? *)
+      State: ENABLED
+      Targets:
+        - Id: api
+          Arn: !GetAtt Api.Arn
+          Input: '{"jobs": ["weather-refresh"]}'
+
+  WeatherSchedulePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Api
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt WeatherSchedule.Arn
 
 Outputs:
   ApiUrl:

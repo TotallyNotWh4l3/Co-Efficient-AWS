@@ -1,29 +1,57 @@
+// 天気データモデル (DynamoDB) — キャッシュ、クレーム管理
+//   WEATHER / META#<locationId>   small: freshness + fetch claim (read often, cheap)
+//   WEATHER / DATA#<locationId>   the forecast, gzip-compressed (~80 KB JSON -> ~8 KB)
+// DynamoDB bills capacity by item size, so the big payload is kept apart from the metadata
+// that the scheduler and the claim lock touch several times an hour.
+// Rows come back in the same snake_case shape the SQLite version returned.
+import zlib from "node:zlib";
+import {
+    DeleteCommand,
+    GetCommand,
+    QueryCommand,
+    TransactWriteCommand,
+    UpdateCommand,
+} from "@aws-sdk/lib-dynamodb";
+import { db, TABLE } from "../../shared/aws/dynamo.js";
 
-// ===================================================
-// ファイル名: WeatherData.js
-// 作成日: 2026/08/27
-// 作成者: ゴンザガ　ウェイン
-// 概要: 天気データモデル — CRUD、キャッシング、クレーム管理
-// ===================================================
+const PK = "WEATHER";
+const metaKey = (locationId) => ({ pk: PK, sk: `META#${locationId}` });
+const dataKey = (locationId) => ({ pk: PK, sk: `DATA#${locationId}` });
 
-import db from "../../shared/db/database.js";
+const pack = (payload) => zlib.gzipSync(JSON.stringify(payload));
+const unpack = (bytes) => JSON.parse(zlib.gunzipSync(Buffer.from(bytes)).toString("utf8"));
+
+function toMeta(item) {
+    return {
+        location_id: item.locationId,
+        weather_timestamp: item.weatherTimestamp ?? "",
+        data_timestamp_utc: item.dataTimestampUtc ?? null,
+        fetched_at: item.fetchedAt ?? null,
+        fetch_claimed_at: item.fetchClaimedAt ?? null,
+    };
+}
+
+const isConditionFailure = (error) => error.name === "ConditionalCheckFailedException";
+
+/** Metadata only (no forecast): enough to judge freshness. */
+async function findMetaByLocationId(locationId) {
+    const result = await db.send(
+        new GetCommand({ TableName: TABLE, Key: metaKey(locationId), ConsistentRead: true }),
+    );
+    return result.Item ? toMeta(result.Item) : null;
+}
 
 async function findByLocationId(locationId) {
-    const result = await db.execute({
-        sql: `
-            SELECT *
-            FROM weather_data
-            WHERE location_id = ?
-        `,
-        args: [locationId],
-    });
-
-    const row = result.rows[0];
-    if (!row) return null;
+    const [meta, data] = await Promise.all([
+        db.send(new GetCommand({ TableName: TABLE, Key: metaKey(locationId), ConsistentRead: true })),
+        db.send(new GetCommand({ TableName: TABLE, Key: dataKey(locationId), ConsistentRead: true })),
+    ]);
+    if (!meta.Item) return null;
 
     return {
-        ...row,
-        payload: JSON.parse(row.payload_json),
+        ...toMeta(meta.Item),
+        // A claim with no data yet leaves an empty payload, as the SQL placeholder row did.
+        payload: data.Item?.payloadGz ? unpack(data.Item.payloadGz) : {},
     };
 }
 
@@ -31,102 +59,117 @@ async function findByLocationId(locationId) {
 // locations someone has actually requested weather for at least once.
 // Used by weatherScheduler to know what's worth proactively refreshing.
 async function findAllCachedLocationIds() {
-    const result = await db.execute({
-        sql: `SELECT DISTINCT location_id FROM weather_data`,
-        args: [],
-    });
-    return result.rows.map((row) => row.location_id);
+    const ids = [];
+    let start;
+    do {
+        const page = await db.send(
+            new QueryCommand({
+                TableName: TABLE,
+                KeyConditionExpression: "pk = :pk AND begins_with(sk, :meta)",
+                ExpressionAttributeValues: { ":pk": PK, ":meta": "META#" },
+                ProjectionExpression: "locationId",
+                ExclusiveStartKey: start,
+            }),
+        );
+        ids.push(...page.Items.map((item) => item.locationId));
+        start = page.LastEvaluatedKey;
+    } while (start);
+    return ids;
 }
 
 /**
- * Upserts the single cached row for a location — we only ever need the
- * latest cached forecast per location, not a history. Also clears any
- * fetch claim, since a successful write means the refetch this claim was
- * guarding has completed.
+ * Upserts the single cached forecast for a location — we only ever need the
+ * latest, not a history. Also clears any fetch claim, since a successful write
+ * means the refetch this claim was guarding has completed.
  */
 async function upsert(locationId, weatherTimestamp, payload) {
-    const result = await db.execute({
-        sql: `
-            INSERT INTO weather_data (
-                location_id,
-                weather_timestamp,
-                payload_json,
-                fetched_at,
-                fetch_claimed_at
-            )
-            VALUES (?, ?, ?, CURRENT_TIMESTAMP, NULL)
-            ON CONFLICT(location_id) DO UPDATE SET
-                weather_timestamp = excluded.weather_timestamp,
-                payload_json = excluded.payload_json,
-                fetched_at = CURRENT_TIMESTAMP,
-                fetch_claimed_at = NULL
-        `,
-        args: [locationId, weatherTimestamp, JSON.stringify(payload)],
-    });
-
-    return result.rowsAffected;
+    await db.send(
+        new TransactWriteCommand({
+            TransactItems: [
+                {
+                    Put: {
+                        TableName: TABLE,
+                        Item: {
+                            ...metaKey(locationId),
+                            locationId,
+                            weatherTimestamp,
+                            dataTimestampUtc: payload?._dataTimestampUtc ?? null,
+                            fetchedAt: new Date().toISOString(),
+                            // no fetchClaimedAt: writing the whole item releases the claim
+                        },
+                    },
+                },
+                {
+                    Put: {
+                        TableName: TABLE,
+                        Item: { ...dataKey(locationId), locationId, payloadGz: pack(payload) },
+                    },
+                },
+            ],
+        }),
+    );
+    return 1;
 }
 
 /**
- * Atomic compare-and-swap claim: succeeds (rowsAffected === 1) only if no
- * row exists yet for this location, or the existing claim is null/older
- * than claimTimeoutSeconds. Fails (rowsAffected === 0) if someone else's
- * claim is still active, meaning the caller lost the race and should not
- * also fetch.
- *
- * The inserted placeholder row (used only when no row exists yet) is
- * intentionally empty ('{}' payload) — it exists purely to hold the claim
- * until the winning caller's upsert() overwrites it with real data.
+ * Atomic compare-and-swap claim: succeeds (true) only if no claim exists yet, or the
+ * existing claim is older than claimTimeoutSeconds. Fails (false) if someone else's
+ * claim is still active, meaning the caller lost the race and should not also fetch.
+ * Works even before any forecast has been stored (it creates the metadata item).
  */
 async function claim(locationId, claimTimeoutSeconds) {
-    const result = await db.execute({
-        sql: `
-            INSERT INTO weather_data (
-                location_id,
-                weather_timestamp,
-                payload_json,
-                fetched_at,
-                fetch_claimed_at
-            )
-            VALUES (?, '', '{}', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-            ON CONFLICT(location_id) DO UPDATE SET
-                fetch_claimed_at = CURRENT_TIMESTAMP
-            WHERE weather_data.fetch_claimed_at IS NULL
-               OR weather_data.fetch_claimed_at < datetime('now', ?)
-        `,
-        args: [locationId, `-${claimTimeoutSeconds} seconds`],
-    });
-
-    return result.rowsAffected === 1;
+    const now = new Date();
+    const cutoff = new Date(now.getTime() - claimTimeoutSeconds * 1000).toISOString();
+    try {
+        await db.send(
+            new UpdateCommand({
+                TableName: TABLE,
+                Key: metaKey(locationId),
+                UpdateExpression: "SET locationId = :id, fetchClaimedAt = :now",
+                ConditionExpression: "attribute_not_exists(fetchClaimedAt) OR fetchClaimedAt < :cutoff",
+                ExpressionAttributeValues: {
+                    ":id": locationId,
+                    ":now": now.toISOString(),
+                    ":cutoff": cutoff,
+                },
+            }),
+        );
+        return true;
+    } catch (error) {
+        if (isConditionFailure(error)) return false;
+        throw error;
+    }
 }
 
 async function releaseClaim(locationId) {
-    const result = await db.execute({
-        sql: `
-            UPDATE weather_data
-            SET fetch_claimed_at = NULL
-            WHERE location_id = ?
-        `,
-        args: [locationId],
-    });
-
-    return result.rowsAffected;
+    try {
+        await db.send(
+            new UpdateCommand({
+                TableName: TABLE,
+                Key: metaKey(locationId),
+                UpdateExpression: "REMOVE fetchClaimedAt",
+                ConditionExpression: "attribute_exists(pk)",
+            }),
+        );
+        return 1;
+    } catch (error) {
+        if (isConditionFailure(error)) return 0;
+        throw error;
+    }
 }
 
 async function deleteByLocationId(locationId) {
-    const result = await db.execute({
-        sql: `
-            DELETE FROM weather_data
-            WHERE location_id = ?
-        `,
-        args: [locationId],
-    });
-
-    return result.rowsAffected;
+    const existed = await findMetaByLocationId(locationId);
+    await Promise.all([
+        db.send(new DeleteCommand({ TableName: TABLE, Key: metaKey(locationId) })),
+        db.send(new DeleteCommand({ TableName: TABLE, Key: dataKey(locationId) })),
+    ]);
+    return existed ? 1 : 0;
 }
 
 export default {
     findByLocationId,
+    findMetaByLocationId,
     findAllCachedLocationIds,
     upsert,
     claim,

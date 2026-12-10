@@ -22,9 +22,9 @@ export default function useWeather(locationId) {
     const [error, setError] = useState(null);
     const { subscribe } = useRealtime();
 
-    const loadWeather = useCallback(async () => {
+    const loadWeather = useCallback(async ({ silent = false } = {}) => {
         try {
-            setLoading(true);
+            if (!silent) setLoading(true);
             const data = await getWeather(locationId);
             setWeather(data);
             setError(null);
@@ -57,17 +57,24 @@ export default function useWeather(locationId) {
             // whatever the backend picked as the user's default — we can't
             // know which location that resolved to, so just accept any
             // update. With an explicit locationId, only apply matching ones.
-            if (!locationId || updatedLocationId === locationId) {
+            if (locationId && updatedLocationId !== locationId) return;
+
+            if (updatedWeather) {
+                // Backend pushed the whole forecast.
                 setWeather(updatedWeather);
                 setError(null);
+            } else {
+                // AWS backend: the event is just a "new data" signal (the forecast is ~80 KB,
+                // too big to broadcast), so fetch it quietly from the cache.
+                loadWeather({ silent: true });
             }
         });
 
         return unsubscribe;
-    }, [locationId, subscribe]);
+    }, [locationId, subscribe, loadWeather]);
 
     // Away too long to replay missed events (e.g. laptop asleep): reload instead.
-    useResync(() => loadWeather());
+    useResync(() => loadWeather({ silent: true }));
 
     return {
         weather,

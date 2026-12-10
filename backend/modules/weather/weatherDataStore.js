@@ -54,6 +54,11 @@ export async function getCachedWeatherRow(locationId) {
     return WeatherData.findByLocationId(locationId);
 }
 
+// Freshness info only — no forecast payload. Much cheaper than getCachedWeatherRow().
+export async function getCachedWeatherMeta(locationId) {
+    return WeatherData.findMetaByLocationId(locationId);
+}
+
 export async function getAllCachedLocationIds() {
     return WeatherData.findAllCachedLocationIds();
 }
@@ -68,7 +73,7 @@ export async function clearCachedWeather(locationId) {
 
 // Cross-instance lock: attempts to atomically claim the right to refetch
 // this location. Only one concurrent caller (across however many separate
-// Vercel serverless instances happen to be handling requests at once) can
+// serverless instances happen to be handling requests at once) can
 // win — everyone else should fall back to serving the existing cached
 // payload rather than also hitting Open-Meteo. The claim auto-expires
 // after claimTimeoutSeconds so a caller that crashes or times out mid-fetch

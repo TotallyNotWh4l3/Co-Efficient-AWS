@@ -8,6 +8,7 @@
 import { fetchWeather } from "./openMeteoService.js";
 import {
     getCachedWeatherRow,
+    getCachedWeatherMeta,
     setCachedWeather,
     getLatestWeatherTimestamp,
     claimFetch,
@@ -26,21 +27,31 @@ const MIN_REFETCH_INTERVAL_MS = 45_000;
 // 15-min slot that should exist by now. Judging by when *we* fetched (the old
 // slot label) marked lagging data as fresh for a whole 15 minutes.
 function isRowFresh(row, currentSlot = getLatestWeatherTimestamp()) {
-    const dataTs = row?.payload?._dataTimestampUtc;
+    // Full rows carry it inside the payload; metadata-only rows carry it directly.
+    const dataTs = row?.payload?._dataTimestampUtc ?? row?.data_timestamp_utc;
     if (!dataTs) return false;
     return Date.parse(dataTs) >= Date.parse(currentSlot);
 }
 
 function wasFetchedRecently(row) {
     if (!row?.fetched_at) return false;
-    // SQLite CURRENT_TIMESTAMP is UTC "YYYY-MM-DD HH:MM:SS"
-    const fetchedMs = Date.parse(`${String(row.fetched_at).replace(" ", "T")}Z`);
+    const fetchedMs = Date.parse(row.fetched_at); // ISO timestamp
     return Date.now() - fetchedMs < MIN_REFETCH_INTERVAL_MS;
 }
 
 /** Used by the scheduler to know whether it should retry shortly. */
 export async function isWeatherCurrent(locationId) {
-    return isRowFresh(await getCachedWeatherRow(locationId));
+    return isRowFresh(await getCachedWeatherMeta(locationId));
+}
+
+/**
+ * For the scheduler: make sure this location's cache is current, refetching if not.
+ * Returns true if the cache is current afterwards. One small read when it already is.
+ */
+export async function refreshIfStale(location) {
+    if (await isWeatherCurrent(location.id)) return true;
+    await getWeather(location);
+    return isWeatherCurrent(location.id);
 }
 
 /**
@@ -51,31 +62,6 @@ export async function getWeather(location) {
 
     const latitude = Number(location.latitude);
     const longitude = Number(location.longitude);
-
-    if (!location) {
-        let locations = await Location.findAllByUserId(req.user.id);
-
-        if (locations.length === 0) {
-            const userSettings = await UserSettings.findByUserId(req.user.id);
-            const settingsLocations = userSettings?.settings?.locations ?? [];
-
-            for (const loc of settingsLocations) {
-                await Location.create({
-                    id: loc.id,
-                    userId: req.user.id,
-                    name: loc.name,
-                    latitude: loc.latitude,
-                    longitude: loc.longitude,
-                    timezone: loc.timezone ?? "Asia/Tokyo",
-                    builtIn: Boolean(loc.builtIn),
-                });
-            }
-
-            locations = await Location.findAllByUserId(req.user.id);
-        }
-
-        location = locations.find((l) => l.builtIn) ?? locations[0] ?? null;
-    }
 
     if (Number.isNaN(latitude) || Number.isNaN(longitude)) {
         throw new Error("Invalid coordinates.");
@@ -128,7 +114,7 @@ async function refetchAndCache(locationId, latitude, longitude) {
     }
 
     try {
-        const previous = await getCachedWeatherRow(locationId);
+        const previous = await getCachedWeatherMeta(locationId);
         const raw = await fetchWeather(latitude, longitude);
         const formatted = formatWeather(raw);
 
@@ -141,14 +127,17 @@ async function refetchAndCache(locationId, latitude, longitude) {
 
         const publicPayload = stripInternalFields(formatted);
 
-        // Push the fresh data to every connected client watching this
-        // location — this is what replaces the old frontend polling loop.
-        // Locations aren't per-user private (see Location.findById's
-        // comment), so this is a global broadcast, same as
-        // announcements/schedule/themes/locations.
-        // (Skip if Open-Meteo handed back the same interval we already had.)
-        if (previous?.payload?._dataTimestampUtc !== formatted._dataTimestampUtc) {
-            broadcast("weather:updated", { locationId, weather: publicPayload });
+        // Tell every connected client this location has new data. Locations aren't per-user
+        // private, so this is a global broadcast, same as announcements/schedule/themes.
+        // Only a small signal goes out (not the ~80 KB forecast): clients re-fetch it from
+        // the cache, which keeps the live-event table cheap. Skipped if Open-Meteo handed
+        // back the same interval we already had. Awaited: a scheduled run can freeze right
+        // after it returns.
+        if (previous?.data_timestamp_utc !== formatted._dataTimestampUtc) {
+            await broadcast("weather:updated", {
+                locationId,
+                dataTimestampUtc: formatted._dataTimestampUtc,
+            });
         }
 
         return publicPayload;

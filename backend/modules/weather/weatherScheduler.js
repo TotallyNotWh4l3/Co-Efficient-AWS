@@ -9,7 +9,7 @@
 
 import Location from "../locations/Location.js";
 import { getAllCachedLocationIds } from "./weatherDataStore.js";
-import { getWeather, isWeatherCurrent } from "./weatherService.js";
+import { refreshIfStale } from "./weatherService.js";
 
 const OFFSET_MINUTES = [1, 16, 31, 46];
 
@@ -31,26 +31,34 @@ function msUntilNextTick(now = new Date()) {
     return nextTick.getTime() - now.getTime();
 }
 
-async function refreshLocations(locationIds) {
-    const stillStale = [];
+async function refreshOne(locationId) {
+    try {
+        const location = await Location.findById(locationId);
+        if (!location) return null;
 
-    for (const locationId of locationIds) {
-        try {
-            const location = await Location.findById(locationId);
-            if (!location) continue;
-
-            // getWeather() decides freshness from the data's own timestamp
-            // and only hits Open-Meteo (and broadcasts) if it's behind.
-            await getWeather(location);
-
-            if (!(await isWeatherCurrent(locationId))) stillStale.push(locationId);
-        } catch (error) {
-            console.error(`[weatherScheduler] Failed to refresh ${locationId}:`, error.message);
-            stillStale.push(locationId);
-        }
+        // Only hits Open-Meteo (and broadcasts) if the cache is behind the current slot.
+        return (await refreshIfStale(location)) ? null : locationId;
+    } catch (error) {
+        console.error(`[weatherScheduler] Failed to refresh ${locationId}:`, error.message);
+        return locationId;
     }
+}
 
-    return stillStale;
+// In parallel: on Lambda the whole run has to fit inside the function timeout.
+async function refreshLocations(locationIds) {
+    const stale = await Promise.all(locationIds.map(refreshOne));
+    return stale.filter(Boolean);
+}
+
+/**
+ * One pass over every cached location, for the scheduled Lambda (see jobs.js).
+ * Safe to run repeatedly: current locations cost one small read and no upstream call.
+ * EventBridge fires it a few times after each slot, which replaces the retry timer below.
+ */
+export async function runWeatherRefresh() {
+    const stale = await refreshLocations(await getAllCachedLocationIds());
+    if (stale.length) console.log(`[weatherScheduler] Still behind: ${stale.join(", ")}`);
+    return { stale };
 }
 
 let timer = null;

@@ -14,6 +14,7 @@ import locationRoutes from "./modules/locations/locationRoutes.js";
 import geocodingRoutes from "./modules/geocoding/geocodingRoutes.js";
 import scheduleRoutes from "./modules/schedule/scheduleRoutes.js";
 import announcementRoutes from "./modules/announcements/announcementRoutes.js";
+import weatherRoutes from "./modules/weather/weatherRoutes.js";
 import eventsRoutes from "./sse/eventsRoutes.js";
 import { trackEvents } from "./sse/SSEController.js";
 import { runScheduledJobs } from "./jobs.js";
@@ -50,10 +51,14 @@ app.use("/api/locations", locationRoutes);
 app.use("/api/geocoding", geocodingRoutes);
 app.use("/api/schedule", scheduleRoutes);
 app.use("/api/announcements", announcementRoutes);
+app.use("/api/weather", weatherRoutes);
 app.use("/api/events", eventsRoutes);
 
 const api = serverless(app);
 
-// Two kinds of invocation: web requests (Function URL) and the hourly EventBridge schedule.
+// Two kinds of invocation: web requests (Function URL) and EventBridge schedules, which carry
+// {"jobs": [...]} (or are a plain scheduled event, which runs every job).
 export const handler = (event, context) =>
-    event?.source === "aws.events" ? runScheduledJobs() : api(event, context);
+    event?.source === "aws.events" || Array.isArray(event?.jobs)
+        ? runScheduledJobs(event.jobs)
+        : api(event, context);
