@@ -132,7 +132,9 @@ export default function LocationDialog({ initialLocation = null, onClose, onSave
             setSearchResults(results);
         } catch (e) {
             console.error(e);
-            setSearchError(copy?.search?.failed);
+            setSearchError(
+                e.response?.status === 429 ? copy?.footer?.rateLimited : copy?.search?.failed,
+            );
         } finally {
             setSearching(false);
         }
@@ -181,7 +183,14 @@ export default function LocationDialog({ initialLocation = null, onClose, onSave
             // On success, onSave (DialogManager) closes the dialog itself.
         } catch (error) {
             console.error("[LocationDialog] Save failed:", error);
-            setSaveError(error?.message || copy?.footer?.saveFailed);
+            const status = error?.response?.status;
+            setSaveError(
+                status === 429
+                    ? copy?.footer?.rateLimited
+                    : status === 409
+                      ? copy?.footer?.limitReached
+                      : error?.message || copy?.footer?.saveFailed,
+            );
         } finally {
             setSaving(false);
         }

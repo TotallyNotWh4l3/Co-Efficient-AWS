@@ -580,6 +580,8 @@ export default {
                         save: "Save",
                         saving: "Saving...",
                         saveFailed: "Failed to save location. Please try again.",
+                        rateLimited: "Too many requests. Wait a minute.",
+                        limitReached: "Location limit reached (15).",
                     },
                 },
             },

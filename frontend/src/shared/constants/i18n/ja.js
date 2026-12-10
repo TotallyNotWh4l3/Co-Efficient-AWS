@@ -636,6 +636,8 @@ export default {
                         save: "保存",
                         saving: "保存中...",
                         saveFailed: "場所を保存できませんでした。",
+                        rateLimited: "操作が多すぎます。1分ほど待ってください。",
+                        limitReached: "登録できる場所は15件までです。",
                     },
                 },
             },

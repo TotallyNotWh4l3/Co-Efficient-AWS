@@ -24,7 +24,7 @@ export default function Dashboard() {
     const { user } = useAuth();
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     const [isSettingsClosing, setIsSettingsClosing] = useState(false);
-    const [activeSection, setActiveSection] = useState("sandbox"); // dev: always open the sandbox on load
+    const [activeSection, setActiveSection] = useState("dashboard");
 
     const sidebar = useSidebar(user);
 
