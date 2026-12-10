@@ -4,39 +4,51 @@
 // 概要: サイドバー（ナビゲーション）コンポーネント
 // ===================================================
 
+import { useEffect, useRef, useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { GripVertical, User, Settings, Lock, LockOpen, LogIn, LogOut } from "lucide-react";
+import { User, Settings, Lock, LockOpen, LogIn, LogOut } from "lucide-react";
 import { useAuth } from "../auth/useAuth";
 import { useLanguage } from "../settings/useLanguage";
 import { getVisibleSections } from "./sections";
 import "./sidebar.css";
 
+// Grace period, so briefly slipping off the panel doesn't close it.
+const CLOSE_DELAY_MS = 300;
+
 export default function Sidebar({ sidebar, activeSection, onSelectSection, onOpenSettings }) {
     const { user, logout } = useAuth();
     const T = useLanguage().sidebar;
-    const { isOpen, toggleOpen, closeSidebar, isLocked, toggleLocked } = sidebar;
+    const { isOpen, openSidebar, closeSidebar, isLocked, toggleLocked } = sidebar;
 
     const isLoggedIn = user !== null;
     const visibleSections = getVisibleSections(user);
     const displayName = isLoggedIn ? user.username : "Guest";
 
+    // The account menu renders outside the panel, so moving onto it must not close the panel.
+    const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const closeTimer = useRef(null);
+    const cancelClose = () => clearTimeout(closeTimer.current);
+    useEffect(() => cancelClose, []);
+
+    // Mouse only: on touch screens, tap the left edge to open and tap outside to close.
+    const handlePointerLeave = (e) => {
+        if (e.pointerType !== "mouse" || isLocked || isMenuOpen) return;
+        cancelClose();
+        closeTimer.current = setTimeout(closeSidebar, CLOSE_DELAY_MS);
+    };
+
     return (
         <>
-            {/* A slim grip peeking out from the very left edge of the
-                screen — mostly off-screen at rest, slides fully into
-                view on hover. Tracks the panel: sits at the viewport
-                edge while closed, and slides out to the panel's own
-                right edge once it's open (unlocked or locked), so it
-                always reads as "the handle for this panel" rather than
-                a fixed button that happens to sit near it. */}
-            <button
-                className={`sidebar-handle${isOpen ? " sidebar-handle--open" : ""}`}
-                onClick={toggleOpen}
-                aria-label={T.toggle}
-                aria-expanded={isOpen}
-            >
-                <GripVertical size={14} />
-            </button>
+            {/* Invisible strip along the left edge: hovering (or tapping) it opens the panel. */}
+            {!isOpen && (
+                <button
+                    className="sidebar-edge"
+                    onPointerEnter={(e) => e.pointerType === "mouse" && openSidebar()}
+                    onClick={openSidebar}
+                    aria-label={T.toggle}
+                    aria-expanded={false}
+                />
+            )}
 
             {/* Unlocked + open = a floating overlay above the content, so
                 clicking outside it should close it. Locked mode reserves
@@ -49,9 +61,11 @@ export default function Sidebar({ sidebar, activeSection, onSelectSection, onOpe
                 className={`sidebar${isOpen ? " sidebar--open" : ""}${
                     isLocked ? " sidebar--locked" : ""
                 }`}
+                onPointerEnter={cancelClose}
+                onPointerLeave={handlePointerLeave}
             >
                 <div className="sidebar__top">
-                    <DropdownMenu.Root>
+                    <DropdownMenu.Root onOpenChange={setIsMenuOpen}>
                         <DropdownMenu.Trigger asChild>
                             <button className="sidebar__identity">
                                 <span className="sidebar__avatar">

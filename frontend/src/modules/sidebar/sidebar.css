@@ -11,51 +11,23 @@
 }
 
 /* ==========================================================================
-   Grip handle — peeks out from the very left edge of the viewport at
-   rest, revealing itself fully on hover; slides to the panel's own right
-   edge once open, so it always tracks the sidebar rather than sitting in
-   a fixed corner.
+   Edge hot zone — invisible strip on the left edge that opens the sidebar.
    ========================================================================== */
-.sidebar-handle {
+.sidebar-edge {
     position: fixed;
-    top: 50%;
+    top: 0;
+    bottom: 0;
     left: 0;
     z-index: calc(var(--z-sidebar) + 1);
-    transform: translate(-65%, -50%);
+    width: 12px;
+    padding: 0;
 
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.375rem;
-    height: 4rem;
-
-    background: var(--color-element);
-    border: 1px solid var(--color-border);
-    border-left: none;
-    border-radius: 0 0.75rem 0.75rem 0;
-
-    color: var(--color-text-secondary);
-    cursor: pointer;
-
-    transition:
-        left 200ms ease,
-        transform 150ms ease,
-        background-color 150ms,
-        border-color 150ms,
-        color 150ms;
+    background: transparent;
+    border: none;
 }
 
-.sidebar-handle:hover,
-.sidebar-handle:focus-visible {
-    transform: translate(0, -50%);
+.sidebar-edge:focus-visible {
     background: var(--color-element-hover);
-    border-color: var(--color-border-hover);
-    color: var(--color-text);
-}
-
-.sidebar-handle--open {
-    left: var(--sidebar-width);
-    transform: translate(0, -50%);
 }
 
 /* ==========================================================================

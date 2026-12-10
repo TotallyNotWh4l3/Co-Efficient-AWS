@@ -38,7 +38,7 @@ export function useSidebar(user) {
         setIsLocked(readStoredLock(storageKey));
     }, [storageKey]);
 
-    const toggleOpen = useCallback(() => setIsOpen((prev) => !prev), []);
+    const openSidebar = useCallback(() => setIsOpen(true), []);
     const closeSidebar = useCallback(() => setIsOpen(false), []);
 
     const toggleLocked = useCallback(() => {
@@ -55,5 +55,5 @@ export function useSidebar(user) {
         });
     }, [storageKey]);
 
-    return { isOpen, toggleOpen, closeSidebar, isLocked, toggleLocked };
+    return { isOpen, openSidebar, closeSidebar, isLocked, toggleLocked };
 }
